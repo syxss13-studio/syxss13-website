@@ -1,0 +1,6 @@
+# Cloudflare Worker configuration for https://syxss13.com
+name = "syxss13-studio"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+# Custom domains / routes are managed in the Cloudflare dashboard for zone syxss13.com.

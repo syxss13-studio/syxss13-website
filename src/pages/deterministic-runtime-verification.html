@@ -1,0 +1,110 @@
+
+<main>
+  <div class="page-head"><div class="wrap">
+    <div class="crumbs"><a href="/">Syxss13 Studio</a> / <a href="/engineering">Engineering</a> / Note 02</div>
+    <h1>Designing Deterministic Headless Verification Loops for Game Runtime Patches</h1>
+    <p class="lead">Compile gates, headless dedicated-server smoke boots, scripted tick and packet invariant assertions, and structured crash and desync trace capture for evaluating autonomous debugging.</p>
+    <div class="stack" style="margin-top:8px"><span>Syxss13 Studio</span><span>Java · Forge</span><span>Lua runtimes</span><span>Engineering note 02</span></div>
+  </div></div>
+  <article class="post"><div class="wrap"><div class="body">
+    <p>An autonomous debugging loop is only as good as the signal it uses to decide whether a change worked. In game-mod backends, the obvious signals are weak: code can compile and still fail when mixins are applied, boot and still desync when a second player joins, or pass in single-player and fail on a dedicated server. This note describes the verification loop we design around, so that each proposed patch receives an objective, reproducible pass or fail, together with enough evidence to guide the next attempt.</p>
+
+    <div class="toc"><div class="t">Contents</div><ol>
+      <li><a href="#goals">Design goals</a></li>
+      <li><a href="#stages">Staged gates</a></li>
+      <li><a href="#determinism">Making runs deterministic</a></li>
+      <li><a href="#invariants">Tick and packet invariants</a></li>
+      <li><a href="#trace">Structured regression traces</a></li>
+      <li><a href="#eval">Evaluating autonomous debugging</a></li>
+      <li><a href="#limits">Limits</a></li>
+      <li><a href="#source">Source code</a></li>
+    </ol></div>
+
+    <h2 id="goals">1. Design goals</h2>
+    <ul>
+      <li><strong>Headless.</strong> Every stage must run without a person watching a game window, so it can be repeated for every candidate patch.</li>
+      <li><strong>Ordered and fail-fast.</strong> Cheap checks run first. A patch that does not compile should not consume a full runtime boot, and the failing stage is itself useful diagnostic information.</li>
+      <li><strong>Deterministic.</strong> The same patch, inputs and environment should produce the same verdict. Flaky checks teach an agent the wrong lessons.</li>
+      <li><strong>Regression-aware.</strong> A patch is judged against the scenario that failed <em>and</em> against scenarios that previously passed.</li>
+      <li><strong>Evidence-producing.</strong> A failure returns a structured trace, not just a boolean.</li>
+    </ul>
+
+    <h2 id="stages">2. Staged gates</h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Stage</th><th>What runs</th><th>What it catches</th></tr></thead>
+      <tbody>
+        <tr><td><strong>1. Build &amp; static gate</strong></td><td>Clean build with pinned toolchain, game, loader and dependency versions; compiler warnings treated according to a fixed policy; validation of mixin configuration and declared targets where tooling allows.</td><td>Syntax and type errors, missing or renamed APIs, malformed mixin configs, dependency resolution problems.</td></tr>
+        <tr><td><strong>2. Headless runtime boot</strong></td><td>Launch a dedicated server (and, where needed, a client in a headless or virtual-display setup) with the pinned mod set; wait for a defined “ready” condition or a timeout.</td><td>Mixin application failures, registration errors, lifecycle ordering problems, crashes during startup or world load.</td></tr>
+        <tr><td><strong>3. Scenario execution</strong></td><td>Run scripted scenarios: load a fixed world or save, execute a fixed sequence of commands or actions, connect scripted clients where synchronization matters.</td><td>Runtime exceptions during play, logic errors that only appear after specific actions, side-specific bugs.</td></tr>
+        <tr><td><strong>4. State-sync &amp; tick assertions</strong></td><td>Evaluate invariants on server and client state at defined ticks and after defined packets or events.</td><td>Desynchronization, wrong state after save/load, ordering-dependent behavior, silent logic regressions.</td></tr>
+        <tr><td><strong>5. Trace capture &amp; verdict</strong></td><td>Collect logs, crash reports, assertion results and state diffs into one structured record with a final pass or fail.</td><td>Nothing new; this stage makes the result usable by the next debugging step.</td></tr>
+      </tbody>
+    </table></div>
+
+<pre><span class="c"># Illustrative pipeline shape. Each stage writes a structured result;</span>
+<span class="c"># later stages run only if earlier ones pass.</span>
+verify --patch candidate.diff \
+  --stage build      --pin versions.lock \
+  --stage boot       --side dedicated_server --timeout fixed \
+  --stage scenario   --set scenarios/ \
+  --stage assertions --set invariants/ \
+  --emit trace.json</pre>
+
+    <h2 id="determinism">3. Making runs deterministic</h2>
+    <p>Games are full of deliberate nondeterminism: random seeds, wall-clock time, thread scheduling, chunk or asset loading order, and network timing. A verification loop has to control as many of these as practical:</p>
+    <ul>
+      <li><strong>Pinned inputs.</strong> Fixed game, loader, mod and dependency versions, recorded in a lock file; a fixed world seed and a fixed starting save.</li>
+      <li><strong>Clean state.</strong> Each run starts from a fresh copy of the world and configuration directories, so state left by a previous run cannot change the result.</li>
+      <li><strong>Defined readiness.</strong> “Boot succeeded” means a specific log condition was reached, not that the process stayed alive for some time.</li>
+      <li><strong>Tick-based, not time-based, waits.</strong> Scripted actions and assertions are keyed to game ticks or explicit events rather than wall-clock delays wherever the runtime allows it.</li>
+      <li><strong>Controlled shutdown.</strong> Runs end through a defined stop sequence so save-on-exit behavior is consistent and logs are complete.</li>
+      <li><strong>Repeat on suspicion.</strong> If a scenario is known to be sensitive to timing, it is run more than once, and disagreement between runs is reported as flakiness rather than as a pass.</li>
+    </ul>
+
+    <h2 id="invariants">4. Tick and packet invariants</h2>
+    <p>Crash-freedom is necessary but not sufficient. Many regressions in mod backends leave the game running while state becomes wrong. Invariants express what must remain true:</p>
+    <ul>
+      <li><strong>State invariants.</strong> After a scripted action, specific values on the authoritative server — inventories, counters, flags, positions, saved data — match expected values or expected relationships.</li>
+      <li><strong>Synchronization invariants.</strong> After the server has processed an action and sent its updates, the state observed by a connected client agrees with the server for the fields the mod is responsible for.</li>
+      <li><strong>Persistence invariants.</strong> State saved and reloaded, or carried across a world restart, is preserved.</li>
+      <li><strong>Ordering invariants.</strong> Events or hooks that must happen in a particular order are observed in that order, which directly targets the mixin and event-priority problems described in <a href="/engineering/mixin-ordering-migrations">Note 01</a>.</li>
+      <li><strong>Isolation invariants.</strong> Behavior that should not change when unrelated mods are present stays the same across defined mod sets.</li>
+    </ul>
+    <p>When an invariant fails, the most useful output is the <strong>first divergent tick</strong> or event: the earliest point where observed state departed from expectation. That point is usually much closer to the cause than the place where a player or a log eventually notices the problem.</p>
+
+    <h2 id="trace">5. Structured regression traces</h2>
+    <p>Raw logs are long and noisy. The loop normalizes each run into a record that a human or an agent can compare across attempts:</p>
+<pre>{
+  <span class="s">"patch"</span>: <span class="s">"candidate-id"</span>,
+  <span class="s">"environment"</span>: { <span class="s">"versions"</span>: <span class="s">"versions.lock"</span>, <span class="s">"side"</span>: <span class="s">"dedicated_server"</span> },
+  <span class="s">"stages"</span>: {
+    <span class="s">"build"</span>:      { <span class="s">"result"</span>: <span class="s">"pass"</span> },
+    <span class="s">"boot"</span>:       { <span class="s">"result"</span>: <span class="s">"pass"</span> },
+    <span class="s">"scenario"</span>:   { <span class="s">"result"</span>: <span class="s">"fail"</span>, <span class="s">"name"</span>: <span class="s">"reconnect_after_save"</span> }
+  },
+  <span class="s">"first_divergence"</span>: { <span class="s">"tick"</span>: <span class="s">"&lt;tick&gt;"</span>, <span class="s">"invariant"</span>: <span class="s">"client_server_state_equal"</span> },
+  <span class="s">"evidence"</span>: { <span class="s">"log_excerpt"</span>: <span class="s">"..."</span>, <span class="s">"state_diff"</span>: <span class="s">"..."</span>, <span class="s">"stack"</span>: <span class="s">"..."</span> },
+  <span class="s">"regressions"</span>: [ <span class="s">"&lt;previously passing scenario that now fails&gt;"</span> ],
+  <span class="s">"verdict"</span>: <span class="s">"fail"</span>
+}</pre>
+    <p>Two fields matter most for long debugging sessions. <code>regressions</code> lists scenarios that passed before the patch and fail after it, which exposes the “fixed one thing, broke another” pattern directly. The history of records across attempts preserves hypotheses, changes and outcomes, so the next step does not have to rediscover them.</p>
+
+    <h2 id="eval">6. Evaluating autonomous debugging</h2>
+    <p>For evaluating AI coding agents on multi-step debugging and migration tasks, this loop offers a few properties we consider important:</p>
+    <ul>
+      <li><strong>Objective success.</strong> Success means all stages pass and no previously passing scenario regresses, not that a reviewer finds the diff plausible.</li>
+      <li><strong>Partial credit with meaning.</strong> The stage reached tells whether an agent is failing at compilation, at runtime loading, or at deeper behavioral correctness.</li>
+      <li><strong>Long-horizon signal.</strong> Traces across many attempts show whether an agent carries context forward, repeats failed ideas, or oscillates between fixes.</li>
+      <li><strong>Realistic indirectness.</strong> Mod backends naturally produce failures whose cause is distant from their symptom, which makes them a demanding test of causal debugging.</li>
+    </ul>
+    <p>This is the kind of evaluation material we would want to contribute to research on autonomous debugging: reproducible failures, structured traces, and regression telemetry from real multi-file debugging and migration loops.</p>
+
+    <h2 id="limits">7. Limits</h2>
+    <p>Headless verification cannot cover everything. Rendering, input feel and many client-side presentation issues still need visual or manual review. Some timing-sensitive multiplayer bugs resist full determinism and need repeated runs and tolerance for flakiness. Scenarios and invariants are only as good as the behaviors they describe, so coverage has to grow whenever a bug escapes. The loop reduces reliance on subjective judgment; it does not remove the need for engineering judgment about what to check.</p>
+
+    <h2 id="source">Source code</h2>
+    <p>A reference implementation of this staged loop is available as open-source code: <a href="https://github.com/syxss13-studio/runtime-verify-harness" target="_blank" rel="noopener">syxss13-studio/runtime-verify-harness</a>. It is a Python command-line harness that runs a candidate patch through a build gate, a headless runtime boot and invariant checks, classifies common mixin, loader, Lua and desync failures, and writes one structured JSON trace per scenario. A <code>diff</code> command compares a baseline run with a candidate run to list regressions and fixes. The repository includes a mock runtime example and a unit test suite.</p>
+
+    <div class="postnav"><a href="/engineering/mixin-ordering-migrations">← Note 01: Indirect failures in migrations</a><a href="/engineering">All engineering notes →</a></div>
+  </div></div></article>
+</main>

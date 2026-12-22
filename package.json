@@ -1,0 +1,21 @@
+{
+  "name": "syxss13-website",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Official website and technical engineering notes for Syxss13 Studio (syxss13.com)",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://syxss13.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/syxss13-studio/syxss13-website.git"
+  },
+  "scripts": {
+    "test": "node --test",
+    "build": "python3 src/build.py",
+    "dev": "node scripts/serve.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

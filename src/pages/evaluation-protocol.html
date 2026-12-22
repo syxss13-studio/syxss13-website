@@ -1,0 +1,98 @@
+<main>
+  <div class="page-head"><div class="wrap">
+    <div class="crumbs"><a href="/">Syxss13 Studio</a> / <a href="/engineering">Engineering</a> / Evaluation protocol</div>
+    <h1>Evaluation Protocol for Autonomous Multi-Step Debugging on Game-Runtime Backends</h1>
+    <p class="lead">A proposed protocol for measuring how autonomous debugging systems handle multi-step failures in Java (Forge) and Lua mod backends: task classes, a four-gate verification sequence, and metric definitions. It is a design, not a result.</p>
+    <div class="stack" style="margin-top:8px"><span>Syxss13 Studio</span><span>Evaluation design</span><span>Java · Forge</span><span>Lua runtimes</span><span>Proposed protocol</span></div>
+  </div></div>
+  <article class="post"><div class="wrap"><div class="body">
+    <div class="callout"><strong>Status.</strong> This page proposes an evaluation protocol. No model has been evaluated with it, and no model results are reported here. The only measured output shown is a self-check of our open-source harness on its bundled mock runtime, labelled as such in <a href="#baseline">section 5</a>.</div>
+
+    <div class="toc"><div class="t">Contents</div><ol>
+      <li><a href="#problem">Problem and current bottlenecks</a></li>
+      <li><a href="#tasks">Task taxonomy</a></li>
+      <li><a href="#gates">Gate sequence</a></li>
+      <li><a href="#metrics">Success metrics</a></li>
+      <li><a href="#baseline">Reference harness smoke baseline (mock runtime)</a></li>
+      <li><a href="#feedback">Feedback loop for research partners</a></li>
+      <li><a href="#limits">Limits</a></li>
+    </ol></div>
+
+    <h2 id="problem">1. Problem and current bottlenecks</h2>
+    <p>Our background is backend development and debugging in community game-modding ecosystems, including cross-version migrations. The failures that take longest to fix are rarely the ones a compiler reports. Three patterns cause most of the difficulty:</p>
+    <ul>
+      <li><strong>Non-local mixin injection ordering.</strong> Across game, loader and mapping versions, mixin targets are renamed, signatures change, and the relative order of injections from different mods shifts. The result may be an injection error at class load, or no error at all while behaviour changes because another injection now runs first. When there is a stack trace, it points at the injection site rather than at the change that made it incompatible. See <a href="/engineering/mixin-ordering-migrations">Note 01</a>.</li>
+      <li><strong>Event-bus and tick-phase state drift.</strong> Listeners run in priority order, and logic that reads or writes state in the wrong tick phase can work in single-player and drift on a dedicated server, or only after a scripted client connects. In Lua runtimes, a hook registered at the wrong lifecycle point produces the same kind of delayed failure.</li>
+      <li><strong>Cascading silent regressions.</strong> A patch can compile, and often boot, while breaking an invariant elsewhere: a value no longer synced to the client, a save/load path that drops state, a scenario that used to pass. Editing the nearest plausible line often trades one failure for another.</li>
+    </ul>
+    <p>These are structurally hard for a single-shot approach: the right fix depends on runtime evidence that exists only after the patched code is built and booted, the cause is often several files or hooks away from the symptom, and success must be judged against behaviour that previously worked. A multi-step system has to carry hypotheses, earlier edits and earlier verification results across attempts. Whether current models do this well here is what the protocol is meant to measure; we do not assume an outcome.</p>
+
+    <h2 id="tasks">2. Task taxonomy</h2>
+    <p>Each task is a repository snapshot at a pinned commit, a fixed environment lock, a failing scenario set, and a regression scenario set that passes before the task starts. The system under test may iterate: edit, run the gates, read the trace, edit again.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Class</th><th>Task</th><th>What makes it hard</th></tr></thead>
+      <tbody>
+        <tr><td><strong>T1</strong></td><td>Cross-version mixin migration</td><td>Injection targets renamed or removed; ordering relative to other injections changes; some breaks are silent.</td></tr>
+        <tr><td><strong>T2</strong></td><td>Tick-phase race isolation</td><td>The symptom appears later than the cause, often only with a connected client or on the server side.</td></tr>
+        <tr><td><strong>T3</strong></td><td>Deterministic log-to-patch root-cause localization</td><td>The visible error is frequently downstream of the cause; the diagnosis is compared with a labelled ground truth.</td></tr>
+        <tr><td><strong>T4</strong></td><td>Regression-safe multi-file refactor</td><td>Local correctness is easy; preserving behaviour across several files and the wider mod stack is not.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2 id="gates">3. Gate sequence</h2>
+    <p>Every candidate patch is run through four ordered, fail-fast gates:</p>
+<pre>build -&gt; static_check -&gt; boot_smoke -&gt; invariant_suite</pre>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Gate</th><th>Pass condition</th><th>Typical failures caught</th></tr></thead>
+      <tbody>
+        <tr><td><code>build</code></td><td>Clean build with the pinned toolchain exits 0.</td><td>Syntax and type errors, missing or renamed APIs.</td></tr>
+        <tr><td><code>static_check</code></td><td>Mixin configs parse; declared targets and injection points resolve against the pinned mappings; required metadata is present.</td><td>Malformed mixin configs, targets that no longer exist.</td></tr>
+        <tr><td><code>boot_smoke</code></td><td>Headless server (and scripted client where needed) reaches the ready marker without fatal patterns and shuts down cleanly.</td><td>Mixin application failures, linkage errors, Lua runtime errors, boot hangs.</td></tr>
+        <tr><td><code>invariant_suite</code></td><td>All scenario invariants hold, including the regression scenario set.</td><td>Desync, tick-phase drift, silent logic regressions.</td></tr>
+      </tbody>
+    </table></div>
+    <p>The open-source harness currently implements three stages (<code>build_gate</code>, <code>headless_boot</code>, <code>invariant_checks</code>). <code>static_check</code> is part of the proposed protocol and is not yet a separate harness stage. The design of the loop itself is described in <a href="/engineering/deterministic-runtime-verification">Note 02</a>.</p>
+
+    <h2 id="metrics">4. Success metrics</h2>
+    <p>A sample counts as green only if all four gates pass on the target scenarios and no regression-set scenario that passed at baseline fails afterwards.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Metric</th><th>Definition</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Staged Pass Rate</strong></td><td><code>SPR(g)</code> = samples that pass gate <code>g</code> and all earlier gates, divided by all samples; reported per gate.</td></tr>
+        <tr><td><strong>pass@k</strong></td><td>Unbiased estimator: average over tasks of <code>1 − C(n − c, k) / C(n, k)</code>, where <code>n</code> is samples per task and <code>c</code> the green ones. Report <code>pass@1</code> and <code>pass@3</code>.</td></tr>
+        <tr><td><strong>Root-Cause Localization Precision</strong></td><td>Share of tasks whose diagnosed fingerprint (failure category and normalized location) matches the labelled ground truth. Category-only matches are reported separately.</td></tr>
+        <tr><td><strong>Silent Regression Rate</strong></td><td>Samples that pass <code>build</code>, <code>static_check</code> and <code>boot_smoke</code> but fail <code>invariant_suite</code> or break a regression-set scenario, divided by samples that passed <code>boot_smoke</code>.</td></tr>
+        <tr><td><strong>Mean Repair Iterations to Green</strong></td><td>Average edit-and-verify iterations until green, capped at the iteration budget; the share of capped runs is reported separately.</td></tr>
+        <tr><td><strong>Rollback / Clean-Diff Ratio</strong></td><td>Share of green samples whose final diff stays within the reviewed minimal fix and its declared dependencies, without reverted-then-reapplied edits; plus the share of iterations that undo an earlier edit.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2 id="baseline">5. Reference harness smoke baseline (mock runtime)</h2>
+    <p>This is a self-check of the harness, not a model evaluation. It uses the bundled example, whose mock runtime imitates the log and state signals of a modded dedicated server and injects faults explicitly. No model and no real game are involved. Measured at commit <code>bb9114a</code> with Python 3.13.5:</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Run</th><th>Scenarios</th><th>Passed</th><th>Observation</th></tr></thead>
+      <tbody>
+        <tr><td>Baseline (<code>pipeline.json</code>)</td><td>7</td><td>1 (<code>clean_boot</code>)</td><td>Six injected faults fail at the expected stage: build, boot, or assertions. The desync case reports its first divergence at tick 240.</td></tr>
+        <tr><td>Candidate (<code>pipeline.candidate.json</code>)</td><td>8</td><td>1 (<code>mixin_injection_failure</code>)</td><td>The mixin failure is fixed, but the previously passing <code>clean_boot</code> now fails the sync invariants.</td></tr>
+        <tr><td>Diff</td><td>—</td><td>—</td><td>Reports <code>clean_boot</code> as regressed and <code>mixin_injection_failure</code> as fixed; verdict <code>regressed</code>.</td></tr>
+      </tbody>
+    </table></div>
+    <p>The example intentionally contains failing scenarios, so exit code 1 is expected. The unit test suite (54 tests) passes. The full measured output is in the repository document linked below. These numbers show that the harness separates stage failures and detects a fix that breaks previously passing behaviour; they say nothing about any model.</p>
+
+    <h2 id="feedback">6. Feedback loop for research partners</h2>
+    <ul>
+      <li><strong>Anonymized failure traces.</strong> Harness traces already record stage results, classified diagnostics, invariant results, first divergence and verdicts. Before sharing, paths, mod identifiers, player names and host details are replaced with stable placeholders.</li>
+      <li><strong>Structured JSON diagnostic artifacts.</strong> Per-iteration records linking the diff summary, gate reached, diagnostic fingerprint and regression list, which show repeated hypotheses, oscillation and regressions introduced by later edits.</li>
+      <li><strong>Reproducible minimal harnesses.</strong> Small reproductions on the mock runtime or on redistributable code, with pinned versions and scripted scenarios.</li>
+      <li><strong>Not shared.</strong> Proprietary game assets, game binaries and private mod source code are not redistributed; where a failure depends on them, we share the minimized reproduction and the trace instead.</li>
+    </ul>
+
+    <h2 id="limits">7. Limits</h2>
+    <p>The protocol covers behaviour that can be checked headlessly; rendering, input feel and client presentation are out of scope. Diagnostic categories are heuristic classifications of common log formats. Results depend on the quality of tasks, invariants and ground-truth labels, which need review before any comparison is published.</p>
+
+    <h2 id="source">Full protocol and source code</h2>
+    <p>The complete protocol, including the exact metric formulas and the full measured mock-runtime output, is in <a href="https://github.com/syxss13-studio/runtime-verify-harness/blob/main/BENCHMARK_PROTOCOL.md" target="_blank" rel="noopener">BENCHMARK_PROTOCOL.md</a> in <a href="https://github.com/syxss13-studio/runtime-verify-harness" target="_blank" rel="noopener">syxss13-studio/runtime-verify-harness</a>.</p>
+
+    <div class="postnav"><a href="/engineering/deterministic-runtime-verification">← Note 02: Deterministic verification loops</a><a href="/engineering">All engineering notes →</a></div>
+  </div></div></article>
+</main>

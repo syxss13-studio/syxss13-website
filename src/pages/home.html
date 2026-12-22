@@ -1,0 +1,187 @@
+
+<main id="top">
+  <div class="hero">
+    <div class="wrap">
+      <span class="eyebrow"><i></i>Independent engineering studio</span>
+      <h1>Game-systems and modding backend engineering, <span>verified end to end.</span></h1>
+      <p class="lead">Syxss13 Studio is an independent studio focused on cross-version runtime compatibility, long-horizon debugging, and deterministic verification for game-mod backends written in Java (Forge) and Lua. We treat every fix as a hypothesis that has to survive a build, a real runtime boot, and scripted checks before it counts.</p>
+      <div class="cta">
+        <a class="btn primary" href="/engineering">Read the engineering notes</a>
+        <a class="btn secondary" href="/engineering/deterministic-runtime-verification">Verification design</a>
+      </div>
+      <div class="stack" aria-label="Technologies and topics">
+        <span>Java</span><span>Forge mod loader</span><span>Mixin bytecode injection</span><span>Event-bus hooks</span><span>Lua runtimes</span><span>Server–client sync</span><span>Headless builds</span><span>Regression traces</span>
+      </div>
+    </div>
+  </div>
+
+  <section id="verification">
+    <div class="wrap">
+      <div class="kicker">Verification loop</div>
+      <h2>A closed loop from patch to evidence</h2>
+      <p class="section-lead">Indirect failures in mod backends rarely show up at the line that was changed. Our workflow makes each proposed change pass through the same ordered gates, and turns every failure into a structured trace that the next attempt can use.</p>
+      <div class="diagram"><svg viewBox="0 0 1040 330" role="img" aria-labelledby="dgT dgD" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">
+<title id="dgT">Closed-loop verification workflow</title>
+<desc id="dgD">A patch or migration passes through a build and static gate, a headless runtime boot, state-sync and tick assertions, and structured regression trace capture. Failures loop back to the next patch attempt as a regression trace.</desc>
+<defs>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#7aa2ff"/></marker>
+<marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#f5b971"/></marker>
+<marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#5eead4"/></marker>
+</defs>
+<g>
+<rect x="16" y="70" width="176" height="96" rx="12" fill="#12151c" stroke="#2a2f3c"/>
+<text x="32" y="96" fill="#5eead4" font-size="11">01</text>
+<text x="32" y="122" fill="#e8eaf0" font-size="14" font-weight="600">Patch /</text>
+<text x="32" y="140" fill="#e8eaf0" font-size="14" font-weight="600">Migration</text>
+<text x="32" y="158" fill="#6b7383" font-size="10.5">candidate change</text>
+
+<rect x="222" y="70" width="176" height="96" rx="12" fill="#12151c" stroke="#2a2f3c"/>
+<text x="238" y="96" fill="#5eead4" font-size="11">02</text>
+<text x="238" y="122" fill="#e8eaf0" font-size="14" font-weight="600">Build &amp;</text>
+<text x="238" y="140" fill="#e8eaf0" font-size="14" font-weight="600">Static Gate</text>
+<text x="238" y="158" fill="#6b7383" font-size="10.5">compile · mixin targets</text>
+
+<rect x="428" y="70" width="176" height="96" rx="12" fill="#12151c" stroke="#2a2f3c"/>
+<text x="444" y="96" fill="#5eead4" font-size="11">03</text>
+<text x="444" y="122" fill="#e8eaf0" font-size="14" font-weight="600">Headless</text>
+<text x="444" y="140" fill="#e8eaf0" font-size="14" font-weight="600">Runtime Boot</text>
+<text x="444" y="158" fill="#6b7383" font-size="10.5">dedicated server · client</text>
+
+<rect x="634" y="70" width="184" height="96" rx="12" fill="#12151c" stroke="#2a2f3c"/>
+<text x="650" y="96" fill="#5eead4" font-size="11">04</text>
+<text x="650" y="122" fill="#e8eaf0" font-size="14" font-weight="600">State-Sync &amp; Tick</text>
+<text x="650" y="140" fill="#e8eaf0" font-size="14" font-weight="600">Assertions</text>
+<text x="650" y="158" fill="#6b7383" font-size="10.5">scripted scenarios</text>
+
+<rect x="848" y="70" width="176" height="96" rx="12" fill="#12151c" stroke="#2a2f3c"/>
+<text x="864" y="96" fill="#5eead4" font-size="11">05</text>
+<text x="864" y="122" fill="#e8eaf0" font-size="14" font-weight="600">Structured</text>
+<text x="864" y="140" fill="#e8eaf0" font-size="14" font-weight="600">Regression Trace</text>
+<text x="864" y="158" fill="#6b7383" font-size="10.5">pass / fail + evidence</text>
+</g>
+<g stroke="#7aa2ff" stroke-width="1.6" fill="none">
+<path d="M192 118 H218" marker-end="url(#ar)"/>
+<path d="M398 118 H424" marker-end="url(#ar)"/>
+<path d="M604 118 H630" marker-end="url(#ar)"/>
+<path d="M818 118 H844" marker-end="url(#ar)"/>
+</g>
+<g stroke="#f5b971" stroke-width="1.4" stroke-dasharray="5 4" fill="none">
+<path d="M310 166 V236"/>
+<path d="M516 166 V236"/>
+<path d="M726 166 V236"/>
+<path d="M936 166 V236 H104 V172" marker-end="url(#ar2)"/>
+</g>
+<text x="520" y="258" fill="#f5b971" font-size="11.5" text-anchor="middle">on failure: stage, first divergent tick / hook, stack or desync diff → next patch attempt</text>
+<path d="M936 70 V36 H104 V64" stroke="#5eead4" stroke-width="1.4" fill="none" marker-end="url(#ar3)"/>
+<text x="520" y="28" fill="#5eead4" font-size="11.5" text-anchor="middle">on pass: record verdict, carry hypotheses and results into the next change</text>
+</svg></div>
+      <p class="caption">Fig. 1 — Closed-loop verification workflow for game-runtime patches. Details: <a href="/engineering/deterministic-runtime-verification">Designing Deterministic Headless Verification Loops</a>.</p>
+    </div>
+  </section>
+
+  <section id="focus">
+    <div class="wrap">
+      <div class="kicker">Core technical focus</div>
+      <h2>Where the hard failures actually live</h2>
+      <p class="section-lead">A mod backend sits between a game engine, a mod loader, and every other mod installed alongside it. Most of the engineering effort goes into making those boundaries predictable across versions.</p>
+      <div class="grid4">
+        <div class="card">
+          <div class="num">01</div>
+          <h3>Mixin &amp; event-hook diagnostics</h3>
+          <p>Tracing failures caused by bytecode injection order, injection points that shift or disappear between versions, and event-bus priority interactions — including cases where the stack trace points at code that did not cause the bug.</p>
+        </div>
+        <div class="card">
+          <div class="num">02</div>
+          <h3>Cross-version loader migrations</h3>
+          <p>Porting backends across major game and loader releases: renamed or restructured APIs, changed registries and mappings, altered lifecycle ordering, and Lua-side API drift, while keeping observable behavior consistent.</p>
+        </div>
+        <div class="card">
+          <div class="num">03</div>
+          <h3>Server–client state synchronization</h3>
+          <p>Diagnosing desynchronization between authoritative server state and what clients observe: packet handling, side-specific logic, world or save/load ordering, and multiplayer-only edge cases.</p>
+        </div>
+        <div class="card">
+          <div class="num">04</div>
+          <h3>Deterministic verification tooling</h3>
+          <p>Headless build and compile gates, scripted dedicated-server and client scenario runs, tick-level invariant assertions, and structured crash and desync capture so each fix gets an objective pass or fail.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="notes">
+    <div class="wrap">
+      <div class="kicker">Engineering notes</div>
+      <h2>Technical writing from our practice</h2>
+      <p class="section-lead">Notes on the problems we care about most, and on how we think autonomous debugging systems should be evaluated against them.</p>
+      <div class="notes">
+        <a class="note" href="/engineering/mixin-ordering-migrations">
+          <div class="meta">Note 01 · Debugging</div>
+          <h3>Debugging Indirect Failures in Cross-Version Game-Mod Migrations</h3>
+          <p>Mixin injection ordering, event-bus priority collisions, loader API drift, and why single-step patches tend to trade one failure for another.</p>
+          <span class="more">Read note →</span>
+        </a>
+        <a class="note" href="/engineering/deterministic-runtime-verification">
+          <div class="meta">Note 02 · Verification</div>
+          <h3>Designing Deterministic Headless Verification Loops for Game Runtime Patches</h3>
+          <p>Compile gates, headless smoke boots, scripted tick and packet invariants, and structured trace capture for evaluating autonomous debugging.</p>
+          <span class="more">Read note →</span>
+        </a>
+        <a class="note" href="/engineering/evaluation-protocol">
+          <div class="meta">Evaluation protocol · Proposed</div>
+          <h3>Evaluation Protocol for Autonomous Multi-Step Debugging</h3>
+          <p>Task classes, a four-gate verification sequence and metric definitions for evaluating multi-step debugging on game-runtime backends.</p>
+          <span class="more">Read protocol →</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section id="open-source">
+    <div class="wrap">
+      <div class="kicker">Open source</div>
+      <h2>Verification tooling on GitHub</h2>
+      <p class="section-lead">Our code is published under the <a href="https://github.com/syxss13-studio" target="_blank" rel="noopener">syxss13-studio</a> organization on GitHub.</p>
+      <div class="notes">
+        <a class="note" href="https://github.com/syxss13-studio/runtime-verify-harness" target="_blank" rel="noopener">
+          <div class="meta">Repository · Python · MIT license</div>
+          <h3>runtime-verify-harness</h3>
+          <p>A deterministic verification harness for multi-step mod and game-runtime debugging in Java (Forge) and Lua. It runs candidate patches through ordered gates — a build gate, a headless runtime boot, and invariant checks — and writes a structured regression trace for every scenario.</p>
+          <span class="more">View on GitHub →</span>
+        </a>
+        <a class="note" href="/engineering/deterministic-runtime-verification">
+          <div class="meta">Design note · Note 02</div>
+          <h3>The verification design behind the harness</h3>
+          <p>The staged gates, determinism requirements and trace format that the harness implements are described in our engineering note on deterministic headless verification loops.</p>
+          <span class="more">Read note →</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section id="research">
+    <div class="wrap two">
+      <div>
+        <div class="kicker">Research interest</div>
+        <h2>Long-horizon autonomous debugging</h2>
+        <p class="section-lead" style="margin-bottom:0">We are interested in how AI coding agents can reliably carry out long debugging and migration sessions in mod codebases: locating an indirect cause across files and hooks, applying a fix, and proving that nothing else broke. Our contribution is the evaluation side — failures that are reproducible, and verdicts that are objective.</p>
+      </div>
+      <ul class="list">
+        <li><b>Reproducible failures.</b> Turning intermittent crashes and desyncs into scripted, repeatable scenarios.</li>
+        <li><b>Regression awareness.</b> Checking that a fix for one failure does not break behavior elsewhere in the mod stack.</li>
+        <li><b>Carried context.</b> Keeping hypotheses, prior changes, and test results available from one debugging step to the next.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="contact">
+    <div class="wrap">
+      <div class="contact-box">
+        <div class="kicker">Contact</div>
+        <h2>Research collaborations welcome</h2>
+        <p class="section-lead">For collaboration on autonomous debugging, runtime verification, or technical discussion:</p>
+        <a class="email" href="mailto:founder@syxss13.com">founder@syxss13.com</a>
+      </div>
+    </div>
+  </section>
+</main>

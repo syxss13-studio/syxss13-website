@@ -1,0 +1,125 @@
+import json, os
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+rd = lambda f: open(f, encoding="utf8").read()
+css, fav = rd("style.css"), rd("favicon.svg")
+LOGO = '<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="#11141b" stroke="#1f2430"/><path d="M10 11.5 5.5 16l4.5 4.5M22 11.5 26.5 16 22 20.5M18.5 9l-5 14" fill="none" stroke="#7aa2ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+ORG = {"@type": "Organization", "@id": "https://syxss13.com/#organization", "name": "Syxss13 Studio", "url": "https://syxss13.com", "email": "mailto:founder@syxss13.com", "logo": "https://syxss13.com/favicon.svg", "founder": {"@type": "Person", "name": "Roland Richards"}, "sameAs": ["https://github.com/syxss13-studio"], "description": "Independent engineering studio focused on game-systems and modding backend engineering, cross-version runtime compatibility, long-horizon debugging, and deterministic verification."}
+pages = {
+  "/": dict(file="pages/home.html", nav="", title="Syxss13 Studio — Game Systems & Modding Backend Engineering", desc="Syxss13 Studio is an independent engineering studio focused on game-mod backend systems, cross-version runtime compatibility, long-horizon debugging, and deterministic verification in Java (Forge) and Lua."),
+  "/engineering": dict(file="pages/engineering.html", nav="eng", title="Engineering Notes — Syxss13 Studio", desc="Technical notes from Syxss13 Studio on debugging indirect failures in cross-version game-mod migrations and designing deterministic verification loops for game runtime patches."),
+  "/engineering/mixin-ordering-migrations": dict(file="pages/mixin-ordering-migrations.html", nav="eng", article=True, title="Debugging Indirect Failures in Cross-Version Game-Mod Migrations — Syxss13 Studio", desc="Mixin injection ordering, event-bus priority collisions, loader API drift across major game releases, and why naive single-step patches cause cascading regressions in game-mod backends."),
+  "/engineering/deterministic-runtime-verification": dict(file="pages/deterministic-runtime-verification.html", nav="eng", article=True, title="Designing Deterministic Headless Verification Loops for Game Runtime Patches — Syxss13 Studio", desc="Compile gates, headless dedicated-server smoke boots, scripted tick and packet invariant assertions, and structured crash and desync trace capture for evaluating autonomous debugging."),
+  "/engineering/evaluation-protocol": dict(file="pages/evaluation-protocol.html", nav="eng", article=True, title="Evaluation Protocol for Autonomous Multi-Step Debugging on Game-Runtime Backends — Syxss13 Studio", desc="A proposed evaluation protocol for autonomous multi-step debugging on Java (Forge) and Lua game-runtime backends: task classes, a four-gate verification sequence, and metric definitions."),
+  "/about": dict(file="pages/about.html", nav="about", title="About & Contact — Syxss13 Studio", desc="Syxss13 Studio is an independent studio founded by Roland Richards, focused on Java/Forge and Lua game-runtime engineering and open to research collaborations on autonomous debugging and verification."),
+}
+def esc(s): return s.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
+def layout(path, p, body):
+    url = "https://syxss13.com" + path
+    if p.get("article"):
+        ld = {"@context": "https://schema.org", "@graph": [ORG, {"@type": "TechArticle", "headline": p["title"].split(" — ")[0], "description": p["desc"], "url": url, "mainEntityOfPage": url, "author": {"@id": ORG["@id"]}, "publisher": {"@id": ORG["@id"]}, "inLanguage": "en"}]}
+    else:
+        ld = {"@context": "https://schema.org", "@graph": [ORG, {"@type": "WebSite", "name": "Syxss13 Studio", "url": "https://syxss13.com/", "publisher": {"@id": ORG["@id"]}}]}
+    eng_cur = ' aria-current="page"' if p["nav"] == "eng" and path != "/engineering/deterministic-runtime-verification" else ""
+    ver_cur = ' aria-current="page"' if path == "/engineering/deterministic-runtime-verification" else ""
+    ab_cur = ' aria-current="page"' if p["nav"] == "about" else ""
+    ogtype = "article" if p.get("article") else "website"
+    return f'''<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{esc(p["title"])}</title>
+<meta name="description" content="{esc(p["desc"])}">
+<link rel="canonical" href="{url}">
+<meta property="og:site_name" content="Syxss13 Studio">
+<meta property="og:title" content="{esc(p["title"])}">
+<meta property="og:description" content="{esc(p["desc"])}">
+<meta property="og:type" content="{ogtype}">
+<meta property="og:url" content="{url}">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="{esc(p["title"])}">
+<meta name="twitter:description" content="{esc(p["desc"])}">
+<meta name="theme-color" content="#08090c">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>
+<style>{css}</style>
+</head>
+<body>
+<header class="site"><div class="wrap"><nav aria-label="Primary">
+<a class="brand" href="/">{LOGO}<span>Syxss13 Studio</span></a>
+<ul>
+<li><a href="/engineering"{eng_cur}>Engineering</a></li>
+<li><a href="/engineering/deterministic-runtime-verification"{ver_cur}>Verification</a></li>
+<li><a href="/about"{ab_cur}>Contact</a></li>
+<li><a href="https://github.com/syxss13-studio" target="_blank" rel="noopener">GitHub</a></li>
+</ul>
+</nav></div></header>
+{body}
+<footer><div class="wrap"><span>© 2026 Syxss13 Studio · Independent game-systems &amp; modding backend engineering</span><span><a href="/engineering">Engineering</a> · <a href="/about">About</a> · <a href="https://github.com/syxss13-studio" target="_blank" rel="noopener">GitHub</a> · <a href="mailto:founder@syxss13.com">founder@syxss13.com</a></span></div></footer>
+</body>
+</html>
+'''
+out = {path: layout(path, p, rd(p["file"])) for path, p in pages.items()}
+nf = layout("/404", dict(nav="", title="Page not found — Syxss13 Studio", desc="The requested page does not exist."), '<main><div class="page-head"><div class="wrap"><div class="kicker">404</div><h1>Page not found</h1><p class="lead">That page does not exist. Try the <a href="/">home page</a> or the <a href="/engineering">engineering notes</a>.</p></div></div></main>')
+sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "\n".join(f"  <url><loc>https://syxss13.com{p}</loc><lastmod>2026-12-23</lastmod></url>" for p in pages) + "\n</urlset>\n"
+security = "Contact: mailto:founder@syxss13.com\nExpires: 2027-12-23T00:00:00.000Z\nPreferred-Languages: en\nCanonical: https://syxss13.com/.well-known/security.txt\n"
+J = lambda o: json.dumps(o, ensure_ascii=False)
+worker = r'''const PAGES = __PAGES__;
+const NOT_FOUND = __NF__;
+const FAVICON = __FAV__;
+const SITEMAP = __SM__;
+const SECURITY_TXT = __SEC__;
+const SEC = {
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "x-frame-options": "DENY",
+  "strict-transport-security": "max-age=31536000",
+  "permissions-policy": "camera=(), microphone=(), geolocation=()"
+};
+function html(body, status, head) {
+  return new Response(head ? null : body, { status, headers: { ...SEC, "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
+}
+export default {
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (url.hostname === "www.syxss13.com") {
+      url.hostname = "syxss13.com";
+      return Response.redirect(url.toString(), 301);
+    }
+    if (url.protocol === "http:") {
+      url.protocol = "https:";
+      return Response.redirect(url.toString(), 301);
+    }
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return new Response("Method Not Allowed", { status: 405, headers: { ...SEC, allow: "GET, HEAD" } });
+    }
+    const head = request.method === "HEAD";
+    const p = url.pathname;
+    if (p === "/index.html") return Response.redirect("https://syxss13.com/" + url.search, 301);
+    if (p.length > 1 && p.endsWith("/")) return Response.redirect("https://syxss13.com" + p.replace(/\/+$/, "") + url.search, 301);
+    if (p === "/contact") return Response.redirect("https://syxss13.com/about", 301);
+    if (Object.prototype.hasOwnProperty.call(PAGES, p)) return html(PAGES[p], 200, head);
+    if (p === "/favicon.svg" || p === "/favicon.ico") {
+      return new Response(head ? null : FAVICON, { headers: { ...SEC, "content-type": "image/svg+xml", "cache-control": "public, max-age=86400" } });
+    }
+    if (p === "/robots.txt") {
+      return new Response(head ? null : "User-agent: *\nAllow: /\nSitemap: https://syxss13.com/sitemap.xml\n", { headers: { ...SEC, "content-type": "text/plain; charset=utf-8" } });
+    }
+    if (p === "/sitemap.xml") {
+      return new Response(head ? null : SITEMAP, { headers: { ...SEC, "content-type": "application/xml; charset=utf-8" } });
+    }
+    if (p === "/.well-known/security.txt" || p === "/security.txt") {
+      return new Response(head ? null : SECURITY_TXT, { headers: { ...SEC, "content-type": "text/plain; charset=utf-8" } });
+    }
+    return html(NOT_FOUND, 404, head);
+  }
+};
+'''
+worker = worker.replace("__PAGES__", J(out)).replace("__NF__", J(nf)).replace("__FAV__", J(fav)).replace("__SM__", J(sitemap)).replace("__SEC__", J(security))
+open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "worker.js"), "w", encoding="utf8").write(worker)
+PUB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dist")
+os.makedirs(PUB, exist_ok=True)
+for k, v in out.items():
+    name = "index" if k == "/" else k.strip("/").replace("/", "_")
+    open(os.path.join(PUB, f"{name}.html"), "w", encoding="utf8").write(v)
+print("worker bytes", len(worker.encode()))
