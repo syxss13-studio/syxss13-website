@@ -3,12 +3,10 @@
     <div class="crumbs"><a href="/">Syxss13 Studio</a> / <a href="/engineering">Engineering</a> / Evaluation protocol</div>
     <h1>Evaluation Protocol for Autonomous Multi-Step Debugging on Game-Runtime Backends</h1>
     <p class="lead">A proposed protocol for measuring how autonomous debugging systems handle multi-step failures in Java (Forge) and Lua mod backends: task classes, a four-gate verification sequence, and metric definitions. It is a design, not a result.</p>
-    <div class="stack" style="margin-top:8px"><span>Syxss13 Studio</span><span>Evaluation design</span><span>Java · Forge</span><span>Lua runtimes</span><span>Proposed protocol</span></div>
+    <div class="stack stack-compact"><span>Syxss13 Studio</span><span>Evaluation design</span><span>Java · Forge</span><span>Lua runtimes</span><span>Proposed protocol</span></div>
   </div></div>
-  <article class="post"><div class="wrap"><div class="body">
-    <div class="callout"><strong>Status.</strong> This page proposes an evaluation protocol. No model has been evaluated with it, and no model results are reported here. The only measured output shown is a self-check of our open-source harness on its bundled mock runtime, labelled as such in <a href="#baseline">section 5</a>.</div>
-
-    <div class="toc"><div class="t">Contents</div><ol>
+  <article class="post"><div class="wrap">
+    <aside class="toc" aria-label="Table of contents"><div class="t">Contents</div><ol>
       <li><a href="#problem">Problem and current bottlenecks</a></li>
       <li><a href="#tasks">Task taxonomy</a></li>
       <li><a href="#gates">Gate sequence</a></li>
@@ -16,9 +14,12 @@
       <li><a href="#baseline">Reference harness smoke baseline (mock runtime)</a></li>
       <li><a href="#feedback">Feedback loop for research partners</a></li>
       <li><a href="#limits">Limits</a></li>
-    </ol></div>
+      <li><a href="#source">Full protocol and source code</a></li>
+    </ol></aside>
+    <div class="body">
+    <div class="callout"><strong>Status.</strong> This page proposes an evaluation protocol. No model has been evaluated with it, and no model results are reported here. The only measured output shown is a self-check of our open-source harness on its bundled mock runtime, labelled as such in <a href="#baseline">section 5</a>.</div>
 
-    <h2 id="problem">1. Problem and current bottlenecks</h2>
+    <h2 id="problem">1. Problem and current bottlenecks<a class="anchor" href="#problem" aria-label="Permalink to 1. Problem and current bottlenecks">#</a></h2>
     <p>Our background is backend development and debugging in community game-modding ecosystems, including cross-version migrations. The failures that take longest to fix are rarely the ones a compiler reports. Three patterns cause most of the difficulty:</p>
     <ul>
       <li><strong>Non-local mixin injection ordering.</strong> Across game, loader and mapping versions, mixin targets are renamed, signatures change, and the relative order of injections from different mods shifts. The result may be an injection error at class load, or no error at all while behaviour changes because another injection now runs first. When there is a stack trace, it points at the injection site rather than at the change that made it incompatible. See <a href="/engineering/mixin-ordering-migrations">Note 01</a>.</li>
@@ -27,7 +28,7 @@
     </ul>
     <p>These are structurally hard for a single-shot approach: the right fix depends on runtime evidence that exists only after the patched code is built and booted, the cause is often several files or hooks away from the symptom, and success must be judged against behaviour that previously worked. A multi-step system has to carry hypotheses, earlier edits and earlier verification results across attempts. Whether current models do this well here is what the protocol is meant to measure; we do not assume an outcome.</p>
 
-    <h2 id="tasks">2. Task taxonomy</h2>
+    <h2 id="tasks">2. Task taxonomy<a class="anchor" href="#tasks" aria-label="Permalink to 2. Task taxonomy">#</a></h2>
     <p>Each task is a repository snapshot at a pinned commit, a fixed environment lock, a failing scenario set, and a regression scenario set that passes before the task starts. The system under test may iterate: edit, run the gates, read the trace, edit again.</p>
     <div class="tablewrap"><table>
       <thead><tr><th>Class</th><th>Task</th><th>What makes it hard</th></tr></thead>
@@ -39,9 +40,12 @@
       </tbody>
     </table></div>
 
-    <h2 id="gates">3. Gate sequence</h2>
+    <h2 id="gates">3. Gate sequence<a class="anchor" href="#gates" aria-label="Permalink to 3. Gate sequence">#</a></h2>
     <p>Every candidate patch is run through four ordered, fail-fast gates:</p>
+    <div class="codeblock">
+      <div class="codehead"><span class="lang">Pipeline</span><button type="button" class="copy-btn" hidden>Copy</button></div>
 <pre>build -&gt; static_check -&gt; boot_smoke -&gt; invariant_suite</pre>
+    </div>
     <div class="tablewrap"><table>
       <thead><tr><th>Gate</th><th>Pass condition</th><th>Typical failures caught</th></tr></thead>
       <tbody>
@@ -53,7 +57,7 @@
     </table></div>
     <p>The open-source harness currently implements three stages (<code>build_gate</code>, <code>headless_boot</code>, <code>invariant_checks</code>). <code>static_check</code> is part of the proposed protocol and is not yet a separate harness stage. The design of the loop itself is described in <a href="/engineering/deterministic-runtime-verification">Note 02</a>.</p>
 
-    <h2 id="metrics">4. Success metrics</h2>
+    <h2 id="metrics">4. Success metrics<a class="anchor" href="#metrics" aria-label="Permalink to 4. Success metrics">#</a></h2>
     <p>A sample counts as green only if all four gates pass on the target scenarios and no regression-set scenario that passed at baseline fails afterwards.</p>
     <div class="tablewrap"><table>
       <thead><tr><th>Metric</th><th>Definition</th></tr></thead>
@@ -67,7 +71,7 @@
       </tbody>
     </table></div>
 
-    <h2 id="baseline">5. Reference harness smoke baseline (mock runtime)</h2>
+    <h2 id="baseline">5. Reference harness smoke baseline (mock runtime)<a class="anchor" href="#baseline" aria-label="Permalink to 5. Reference harness smoke baseline (mock runtime)">#</a></h2>
     <p>This is a self-check of the harness, not a model evaluation. It uses the bundled example, whose mock runtime imitates the log and state signals of a modded dedicated server and injects faults explicitly. No model and no real game are involved. Measured at commit <code>bb9114a</code> with Python 3.13.5:</p>
     <div class="tablewrap"><table>
       <thead><tr><th>Run</th><th>Scenarios</th><th>Passed</th><th>Observation</th></tr></thead>
@@ -79,7 +83,7 @@
     </table></div>
     <p>The example intentionally contains failing scenarios, so exit code 1 is expected. The unit test suite (54 tests) passes. The full measured output is in the repository document linked below. These numbers show that the harness separates stage failures and detects a fix that breaks previously passing behaviour; they say nothing about any model.</p>
 
-    <h2 id="feedback">6. Feedback loop for research partners</h2>
+    <h2 id="feedback">6. Feedback loop for research partners<a class="anchor" href="#feedback" aria-label="Permalink to 6. Feedback loop for research partners">#</a></h2>
     <ul>
       <li><strong>Anonymized failure traces.</strong> Harness traces already record stage results, classified diagnostics, invariant results, first divergence and verdicts. Before sharing, paths, mod identifiers, player names and host details are replaced with stable placeholders.</li>
       <li><strong>Structured JSON diagnostic artifacts.</strong> Per-iteration records linking the diff summary, gate reached, diagnostic fingerprint and regression list, which show repeated hypotheses, oscillation and regressions introduced by later edits.</li>
@@ -87,10 +91,10 @@
       <li><strong>Not shared.</strong> Proprietary game assets, game binaries and private mod source code are not redistributed; where a failure depends on them, we share the minimized reproduction and the trace instead.</li>
     </ul>
 
-    <h2 id="limits">7. Limits</h2>
+    <h2 id="limits">7. Limits<a class="anchor" href="#limits" aria-label="Permalink to 7. Limits">#</a></h2>
     <p>The protocol covers behaviour that can be checked headlessly; rendering, input feel and client presentation are out of scope. Diagnostic categories are heuristic classifications of common log formats. Results depend on the quality of tasks, invariants and ground-truth labels, which need review before any comparison is published.</p>
 
-    <h2 id="source">Full protocol and source code</h2>
+    <h2 id="source">Full protocol and source code<a class="anchor" href="#source" aria-label="Permalink to Full protocol and source code">#</a></h2>
     <p>The complete protocol, including the exact metric formulas and the full measured mock-runtime output, is in <a href="https://github.com/syxss13-studio/runtime-verify-harness/blob/main/BENCHMARK_PROTOCOL.md" target="_blank" rel="noopener">BENCHMARK_PROTOCOL.md</a> in <a href="https://github.com/syxss13-studio/runtime-verify-harness" target="_blank" rel="noopener">syxss13-studio/runtime-verify-harness</a>.</p>
 
     <div class="postnav"><a href="/engineering/deterministic-runtime-verification">← Note 02: Deterministic verification loops</a><a href="/engineering">All engineering notes →</a></div>
