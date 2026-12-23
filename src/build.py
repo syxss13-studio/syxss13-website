@@ -2,7 +2,9 @@ import json, os
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 rd = lambda f: open(f, encoding="utf8").read()
 css, fav = rd("style.css"), rd("favicon.svg")
-LOGO = '<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="#11141b" stroke="#1f2430"/><path d="M10 11.5 5.5 16l4.5 4.5M22 11.5 26.5 16 22 20.5M18.5 9l-5 14" fill="none" stroke="#7aa2ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+LOGO = '<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="var(--logo-bg)" stroke="var(--logo-stroke)"/><path d="M10 11.5 5.5 16l4.5 4.5M22 11.5 26.5 16 22 20.5M18.5 9l-5 14" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+THEME_INIT = '(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();'
+THEME_TOGGLE = '(function(){var b=document.getElementById("theme-toggle");if(!b)return;var r=document.documentElement,m=window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)");function cur(){var t=r.getAttribute("data-theme");return t==="light"||t==="dark"?t:(m&&m.matches?"light":"dark");}function sync(){var l=cur()==="light";b.setAttribute("aria-pressed",String(l));b.setAttribute("aria-label",l?"Switch to dark theme":"Switch to light theme");b.textContent=l?"Dark":"Light";}b.hidden=false;sync();b.addEventListener("click",function(){var n=cur()==="light"?"dark":"light";r.setAttribute("data-theme",n);try{localStorage.setItem("theme",n);}catch(e){}sync();});if(m&&m.addEventListener)m.addEventListener("change",function(){if(!r.getAttribute("data-theme"))sync();});})();'
 ORG = {"@type": "Organization", "@id": "https://syxss13.com/#organization", "name": "Syxss13 Studio", "url": "https://syxss13.com", "email": "mailto:founder@syxss13.com", "logo": "https://syxss13.com/favicon.svg", "founder": {"@type": "Person", "name": "Roland Richards"}, "sameAs": ["https://github.com/syxss13-studio"], "description": "Independent engineering studio focused on game-systems and modding backend engineering, cross-version runtime compatibility, long-horizon debugging, and deterministic verification."}
 pages = {
   "/": dict(file="pages/home.html", nav="", title="Syxss13 Studio — Game Systems & Modding Backend Engineering", desc="Syxss13 Studio is an independent engineering studio focused on game-mod backend systems, cross-version runtime compatibility, long-horizon debugging, and deterministic verification in Java (Forge) and Lua."),
@@ -39,24 +41,30 @@ def layout(path, p, body):
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="{esc(p["title"])}">
 <meta name="twitter:description" content="{esc(p["desc"])}">
-<meta name="theme-color" content="#08090c">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#08090c">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8fafc">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>
+<script>{THEME_INIT}</script>
 <style>{css}</style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>
 <header class="site"><div class="wrap"><nav aria-label="Primary">
 <a class="brand" href="/" aria-label="Syxss13 Studio — Home">{LOGO}<span>Syxss13 Studio</span></a>
+<div class="nav-group">
 <ul>
 <li><a href="/engineering"{eng_cur}>Engineering</a></li>
 <li><a href="/engineering/deterministic-runtime-verification"{ver_cur}>Verification</a></li>
 <li><a href="/about"{ab_cur}>Contact</a></li>
 <li><a href="https://github.com/syxss13-studio" target="_blank" rel="noopener">GitHub</a></li>
 </ul>
+<button id="theme-toggle" class="theme-toggle" type="button" hidden aria-pressed="false" aria-label="Switch to light theme">Light</button>
+</div>
 </nav></div></header>
 {body}
 <footer><div class="wrap"><span>© 2026 Syxss13 Studio · Independent game-systems &amp; modding backend engineering</span><span><a href="/engineering">Engineering</a> · <a href="/about">About</a> · <a href="https://github.com/syxss13-studio" target="_blank" rel="noopener">GitHub</a> · <a href="mailto:founder@syxss13.com">founder@syxss13.com</a></span></div></footer>
+<script>{THEME_TOGGLE}</script>
 </body>
 </html>
 '''
