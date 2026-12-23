@@ -1,32 +1,32 @@
 
-<main>
+<main id="main">
   <div class="page-head"><div class="wrap">
     <div class="crumbs"><a href="/">Syxss13 Studio</a> / Engineering</div>
     <h1>Engineering notes</h1>
     <p class="lead">Notes on debugging and verifying game-mod backends across versions. They describe failure patterns and verification designs we work with in Java (Forge) and Lua modding ecosystems, written for engineers evaluating autonomous debugging on long, multi-step tasks.</p>
   </div></div>
-  <section style="border-top:0;padding-top:8px"><div class="wrap">
-    <div class="notes">
+  <section class="section-first"><div class="wrap">
+    <div class="notes notes-3">
       <a class="note" href="/engineering/mixin-ordering-migrations">
         <div class="meta">Note 01 · Debugging · Cross-version migrations</div>
-        <h3>Debugging Indirect Failures in Cross-Version Game-Mod Migrations</h3>
+        <h2>Debugging Indirect Failures in Cross-Version Game-Mod Migrations</h2>
         <p>How mixin injection ordering, event-bus priority collisions, and loader API drift produce failures far from their cause — and why naive single-step patches cause cascading regressions.</p>
         <span class="more">Read note →</span>
       </a>
       <a class="note" href="/engineering/deterministic-runtime-verification">
         <div class="meta">Note 02 · Verification · Autonomous debugging</div>
-        <h3>Designing Deterministic Headless Verification Loops for Game Runtime Patches</h3>
+        <h2>Designing Deterministic Headless Verification Loops for Game Runtime Patches</h2>
         <p>A staged design for compile gates, headless dedicated-server smoke boots, scripted tick and packet invariant assertions, and structured crash and desync traces.</p>
         <span class="more">Read note →</span>
       </a>
       <a class="note" href="/engineering/evaluation-protocol">
         <div class="meta">Evaluation protocol · Proposed</div>
-        <h3>Evaluation Protocol for Autonomous Multi-Step Debugging on Game-Runtime Backends</h3>
+        <h2>Evaluation Protocol for Autonomous Multi-Step Debugging on Game-Runtime Backends</h2>
         <p>Task classes, a four-gate verification sequence and metric definitions for measuring multi-step debugging. A proposed design; no model results are reported.</p>
         <span class="more">Read protocol →</span>
       </a>
     </div>
-    <div class="callout" style="margin-top:28px"><strong>Code:</strong> The verification loop described in Note 02 is implemented as an open-source Python harness, <a href="https://github.com/syxss13-studio/runtime-verify-harness" target="_blank" rel="noopener">syxss13-studio/runtime-verify-harness</a> on GitHub. All of our public repositories are listed under <a href="https://github.com/syxss13-studio" target="_blank" rel="noopener">github.com/syxss13-studio</a>.</div>
+    <div class="callout callout-top"><strong>Code:</strong> The verification loop described in Note 02 is implemented as an open-source Python harness, <a href="https://github.com/syxss13-studio/runtime-verify-harness" target="_blank" rel="noopener">syxss13-studio/runtime-verify-harness</a> on GitHub. All of our public repositories are listed under <a href="https://github.com/syxss13-studio" target="_blank" rel="noopener">github.com/syxss13-studio</a>.</div>
   </div></section>
   <section><div class="wrap two">
     <div>

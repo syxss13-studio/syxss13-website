@@ -1,0 +1,55 @@
+<svg viewBox="0 0 1040 310" role="img" aria-labelledby="hv-title hv-desc" xmlns="http://www.w3.org/2000/svg">
+<title id="hv-title">Closed-loop verification workflow</title>
+<desc id="hv-desc">A patch or migration passes through a build and static gate, a headless runtime boot, state-sync and tick assertions, and structured regression trace capture. Failures loop back to the next patch attempt as a regression trace.</desc>
+<defs>
+<marker id="hv-ar-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="dg-ar-accent"/></marker>
+<marker id="hv-ar-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="dg-ar-warn"/></marker>
+<marker id="hv-ar-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="dg-ar-ok"/></marker>
+</defs>
+<g>
+<rect x="16" y="68" width="176" height="96" rx="12" class="dg-box"/>
+<text x="32" y="94" class="dg-num">01</text>
+<text x="32" y="118" class="dg-title">Patch /</text>
+<text x="32" y="136" class="dg-title">Migration</text>
+<text x="32" y="154" class="dg-sub">candidate change</text>
+
+<rect x="222" y="68" width="176" height="96" rx="12" class="dg-box"/>
+<text x="238" y="94" class="dg-num">02</text>
+<text x="238" y="118" class="dg-title">Build &amp;</text>
+<text x="238" y="136" class="dg-title">Static Gate</text>
+<text x="238" y="154" class="dg-sub">compile · mixin targets</text>
+
+<rect x="428" y="68" width="176" height="96" rx="12" class="dg-box"/>
+<text x="444" y="94" class="dg-num">03</text>
+<text x="444" y="118" class="dg-title">Headless</text>
+<text x="444" y="136" class="dg-title">Runtime Boot</text>
+<text x="444" y="154" class="dg-sub">server · client boot</text>
+
+<rect x="634" y="68" width="184" height="96" rx="12" class="dg-box"/>
+<text x="650" y="94" class="dg-num">04</text>
+<text x="650" y="118" class="dg-title">State-Sync &amp; Tick</text>
+<text x="650" y="136" class="dg-title">Assertions</text>
+<text x="650" y="154" class="dg-sub">scripted scenarios</text>
+
+<rect x="848" y="68" width="176" height="96" rx="12" class="dg-box-ok"/>
+<text x="864" y="94" class="dg-num">05</text>
+<text x="864" y="118" class="dg-title">Structured</text>
+<text x="864" y="136" class="dg-title">Regression Trace</text>
+<text x="864" y="154" class="dg-sub">pass / fail + evidence</text>
+</g>
+<g class="dg-flow">
+<path d="M192 116 H218" marker-end="url(#hv-ar-accent)"/>
+<path d="M398 116 H424" marker-end="url(#hv-ar-accent)"/>
+<path d="M604 116 H630" marker-end="url(#hv-ar-accent)"/>
+<path d="M818 116 H844" marker-end="url(#hv-ar-accent)"/>
+</g>
+<g class="dg-fail">
+<path d="M310 164 V234"/>
+<path d="M516 164 V234"/>
+<path d="M726 164 V234"/>
+<path d="M936 164 V234 H104 V170" marker-end="url(#hv-ar-warn)"/>
+</g>
+<text x="520" y="258" class="dg-warn" text-anchor="middle">on failure: stage, first divergent tick / hook, stack or desync diff → next patch attempt</text>
+<path d="M936 68 V34 H104 V62" class="dg-pass" marker-end="url(#hv-ar-ok)"/>
+<text x="520" y="24" class="dg-ok" text-anchor="middle">on pass: record verdict, carry hypotheses and results into the next change</text>
+</svg>

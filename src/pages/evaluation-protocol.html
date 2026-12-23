@@ -1,14 +1,12 @@
-<main>
+<main id="main">
   <div class="page-head"><div class="wrap">
     <div class="crumbs"><a href="/">Syxss13 Studio</a> / <a href="/engineering">Engineering</a> / Evaluation protocol</div>
     <h1>Evaluation Protocol for Autonomous Multi-Step Debugging on Game-Runtime Backends</h1>
     <p class="lead">A proposed protocol for measuring how autonomous debugging systems handle multi-step failures in Java (Forge) and Lua mod backends: task classes, a four-gate verification sequence, and metric definitions. It is a design, not a result.</p>
-    <div class="stack" style="margin-top:8px"><span>Syxss13 Studio</span><span>Evaluation design</span><span>Java · Forge</span><span>Lua runtimes</span><span>Proposed protocol</span></div>
+    <div class="stack stack-compact"><span>Syxss13 Studio</span><span>Evaluation design</span><span>Java · Forge</span><span>Lua runtimes</span><span>Proposed protocol</span></div>
   </div></div>
-  <article class="post"><div class="wrap"><div class="body">
-    <div class="callout"><strong>Status.</strong> This page proposes an evaluation protocol. No model has been evaluated with it, and no model results are reported here. The only measured output shown is a self-check of our open-source harness on its bundled mock runtime, labelled as such in <a href="#baseline">section 5</a>.</div>
-
-    <div class="toc"><div class="t">Contents</div><ol>
+  <article class="post"><div class="wrap">
+    <aside class="toc" aria-label="Table of contents"><div class="t">Contents</div><ol>
       <li><a href="#problem">Problem and current bottlenecks</a></li>
       <li><a href="#tasks">Task taxonomy</a></li>
       <li><a href="#gates">Gate sequence</a></li>
@@ -16,9 +14,12 @@
       <li><a href="#baseline">Reference harness smoke baseline (mock runtime)</a></li>
       <li><a href="#feedback">Feedback loop for research partners</a></li>
       <li><a href="#limits">Limits</a></li>
-    </ol></div>
+      <li><a href="#source">Full protocol and source code</a></li>
+    </ol></aside>
+    <div class="body">
+    <div class="callout"><strong>Status.</strong> This page proposes an evaluation protocol. No model has been evaluated with it, and no model results are reported here. The only measured output shown is a self-check of our open-source harness on its bundled mock runtime, labelled as such in <a href="#baseline">section 5</a>.</div>
 
-    <h2 id="problem">1. Problem and current bottlenecks</h2>
+    <h2 id="problem">1. Problem and current bottlenecks<a class="anchor" href="#problem" aria-label="Permalink to 1. Problem and current bottlenecks">#</a></h2>
     <p>Our background is backend development and debugging in community game-modding ecosystems, including cross-version migrations. The failures that take longest to fix are rarely the ones a compiler reports. Three patterns cause most of the difficulty:</p>
     <ul>
       <li><strong>Non-local mixin injection ordering.</strong> Across game, loader and mapping versions, mixin targets are renamed, signatures change, and the relative order of injections from different mods shifts. The result may be an injection error at class load, or no error at all while behaviour changes because another injection now runs first. When there is a stack trace, it points at the injection site rather than at the change that made it incompatible. See <a href="/engineering/mixin-ordering-migrations">Note 01</a>.</li>
@@ -27,7 +28,7 @@
     </ul>
     <p>These are structurally hard for a single-shot approach: the right fix depends on runtime evidence that exists only after the patched code is built and booted, the cause is often several files or hooks away from the symptom, and success must be judged against behaviour that previously worked. A multi-step system has to carry hypotheses, earlier edits and earlier verification results across attempts. Whether current models do this well here is what the protocol is meant to measure; we do not assume an outcome.</p>
 
-    <h2 id="tasks">2. Task taxonomy</h2>
+    <h2 id="tasks">2. Task taxonomy<a class="anchor" href="#tasks" aria-label="Permalink to 2. Task taxonomy">#</a></h2>
     <p>Each task is a repository snapshot at a pinned commit, a fixed environment lock, a failing scenario set, and a regression scenario set that passes before the task starts. The system under test may iterate: edit, run the gates, read the trace, edit again.</p>
     <div class="tablewrap"><table>
       <thead><tr><th>Class</th><th>Task</th><th>What makes it hard</th></tr></thead>
@@ -39,9 +40,10 @@
       </tbody>
     </table></div>
 
-    <h2 id="gates">3. Gate sequence</h2>
+    <h2 id="gates">3. Gate sequence<a class="anchor" href="#gates" aria-label="Permalink to 3. Gate sequence">#</a></h2>
     <p>Every candidate patch is run through four ordered, fail-fast gates:</p>
-<pre>build -&gt; static_check -&gt; boot_smoke -&gt; invariant_suite</pre>
+    <div class="diagram"><!-- @diagram:evaluation-gates.svg --></div>
+    <p class="caption">Fig. 1 — Four-gate evaluation sequence. <code>static_check</code> (dashed) is part of the proposed protocol; <code>invariant_suite</code> verifies both target scenarios and the baseline regression set.</p>
     <div class="tablewrap"><table>
       <thead><tr><th>Gate</th><th>Pass condition</th><th>Typical failures caught</th></tr></thead>
       <tbody>
@@ -53,7 +55,7 @@
     </table></div>
     <p>The open-source harness currently implements three stages (<code>build_gate</code>, <code>headless_boot</code>, <code>invariant_checks</code>). <code>static_check</code> is part of the proposed protocol and is not yet a separate harness stage. The design of the loop itself is described in <a href="/engineering/deterministic-runtime-verification">Note 02</a>.</p>
 
-    <h2 id="metrics">4. Success metrics</h2>
+    <h2 id="metrics">4. Success metrics<a class="anchor" href="#metrics" aria-label="Permalink to 4. Success metrics">#</a></h2>
     <p>A sample counts as green only if all four gates pass on the target scenarios and no regression-set scenario that passed at baseline fails afterwards.</p>
     <div class="tablewrap"><table>
       <thead><tr><th>Metric</th><th>Definition</th></tr></thead>
@@ -67,7 +69,44 @@
       </tbody>
     </table></div>
 
-    <h2 id="baseline">5. Reference harness smoke baseline (mock runtime)</h2>
+    <div id="eval-metric-explorer" class="explorer" aria-label="Interactive metric formula inspector and sandbox">
+      <div class="exp-head">
+        <span class="exp-title">Metric Formula Inspector &amp; Sandbox</span>
+        <span class="exp-badge warn">Illustrative formula sandbox · synthetic integers only</span>
+      </div>
+      <div class="exp-group-label" id="metric-tab-label">Select protocol metric</div>
+      <div class="exp-tabs" role="tablist" aria-labelledby="metric-tab-label">
+        <button type="button" class="exp-tab" id="metric-tab-spr" role="tab" data-role="metric-tab" data-metric="spr" aria-selected="false" aria-controls="eval-metric-panel" tabindex="-1">SPR(g)</button>
+        <button type="button" class="exp-tab" id="metric-tab-passk" role="tab" data-role="metric-tab" data-metric="passk" aria-selected="true" aria-controls="eval-metric-panel" tabindex="0">pass@k</button>
+        <button type="button" class="exp-tab" id="metric-tab-rcl" role="tab" data-role="metric-tab" data-metric="rcl" aria-selected="false" aria-controls="eval-metric-panel" tabindex="-1">RCL Precision</button>
+        <button type="button" class="exp-tab" id="metric-tab-srr" role="tab" data-role="metric-tab" data-metric="srr" aria-selected="false" aria-controls="eval-metric-panel" tabindex="-1">Silent Regression</button>
+        <button type="button" class="exp-tab" id="metric-tab-mri" role="tab" data-role="metric-tab" data-metric="mri" aria-selected="false" aria-controls="eval-metric-panel" tabindex="-1">Mean Repair Iter.</button>
+        <button type="button" class="exp-tab" id="metric-tab-rcd" role="tab" data-role="metric-tab" data-metric="rcd" aria-selected="false" aria-controls="eval-metric-panel" tabindex="-1">Clean-Diff Ratio</button>
+      </div>
+      <div id="eval-metric-panel" class="exp-panel" role="tabpanel" aria-labelledby="metric-tab-passk">
+        <div class="exp-panel-top">
+          <h3 id="metric-name">Unbiased pass@k</h3>
+        </div>
+        <div id="metric-formula" class="exp-formula">pass@k = 1 - C(n - c, k) / C(n, k)</div>
+        <p id="metric-detail">Unbiased estimator averaged over tasks, where n is total samples per task, c is green samples (all 4 gates pass with zero regressions), and k is attempts. Protocol reports pass@1 and pass@3.</p>
+        <div class="exp-sandbox">
+          <div class="exp-group-label">Live formula sandbox (non-model synthetic inputs)</div>
+          <div class="exp-inputs">
+            <div class="exp-field"><label for="sb-n">Samples (n)</label><input id="sb-n" type="number" min="1" max="50" step="1" value="5"></div>
+            <div class="exp-field"><label for="sb-c">Passing / green (c)</label><input id="sb-c" type="number" min="0" max="50" step="1" value="2"></div>
+            <div class="exp-field"><label for="sb-k">Attempts (k)</label><input id="sb-k" type="number" min="1" max="50" step="1" value="3"></div>
+          </div>
+          <div class="exp-out">
+            <div class="exp-stat"><span class="k">SPR(g) = c / n</span><span id="sb-spr" class="v">2/5 = 0.400 (40.0%)</span></div>
+            <div class="exp-stat"><span class="k">pass@k (exact)</span><span id="sb-passk" class="v">pass@3 = 0.900 (90.0%)</span></div>
+            <div class="exp-stat"><span class="k">pass@1</span><span id="sb-pass1" class="v">0.400 (40.0%)</span></div>
+            <div class="exp-stat"><span class="k">pass@3</span><span id="sb-pass3" class="v">0.900 (90.0%)</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h2 id="baseline">5. Reference harness smoke baseline (mock runtime)<a class="anchor" href="#baseline" aria-label="Permalink to 5. Reference harness smoke baseline (mock runtime)">#</a></h2>
     <p>This is a self-check of the harness, not a model evaluation. It uses the bundled example, whose mock runtime imitates the log and state signals of a modded dedicated server and injects faults explicitly. No model and no real game are involved. Measured at commit <code>bb9114a</code> with Python 3.13.5:</p>
     <div class="tablewrap"><table>
       <thead><tr><th>Run</th><th>Scenarios</th><th>Passed</th><th>Observation</th></tr></thead>
@@ -77,9 +116,38 @@
         <tr><td>Diff</td><td>—</td><td>—</td><td>Reports <code>clean_boot</code> as regressed and <code>mixin_injection_failure</code> as fixed; verdict <code>regressed</code>.</td></tr>
       </tbody>
     </table></div>
+
+    <div id="eval-diff-explorer" class="explorer" aria-label="Interactive mock-runtime baseline, candidate, and diff explorer">
+      <div class="exp-head">
+        <span class="exp-title">Mock-Runtime Baseline &amp; Diff Inspector</span>
+        <span class="exp-badge pass">Commit bb9114a · Python 3.13.5 · 54 unit tests pass</span>
+      </div>
+      <div class="exp-group-label" id="diff-tab-label">Harness run view</div>
+      <div class="exp-tabs" role="tablist" aria-labelledby="diff-tab-label">
+        <button type="button" class="exp-tab" id="diff-tab-baseline" role="tab" data-role="diff-tab" data-view="baseline" aria-selected="false" aria-controls="eval-diff-panel" tabindex="-1">Baseline (pipeline.json)</button>
+        <button type="button" class="exp-tab" id="diff-tab-candidate" role="tab" data-role="diff-tab" data-view="candidate" aria-selected="false" aria-controls="eval-diff-panel" tabindex="-1">Candidate (pipeline.candidate.json)</button>
+        <button type="button" class="exp-tab" id="diff-tab-diff" role="tab" data-role="diff-tab" data-view="diff" aria-selected="true" aria-controls="eval-diff-panel" tabindex="0">Diff (verdict: regressed)</button>
+      </div>
+      <div id="eval-diff-panel" class="exp-panel" role="tabpanel" aria-labelledby="diff-tab-diff">
+        <div class="exp-meta">
+          <div class="exp-stat"><span class="k">Artifact</span><span id="diff-file" class="v">pipeline.json -&gt; pipeline.candidate.json</span></div>
+          <div class="exp-stat"><span class="k">Scenarios / Passed</span><span class="v"><span id="diff-scenarios">7 -&gt; 8</span> · <span id="diff-passed">1 -&gt; 1 (swapped)</span></span></div>
+          <div class="exp-stat"><span class="k">Verdict</span><span id="diff-verdict" class="exp-pill fail">regressed</span></div>
+        </div>
+        <p id="diff-note">Harness diff detects that fixing mixin_injection_failure broke previously passing clean_boot, issuing verdict regressed. Self-check only; no model evaluated.</p>
+        <div class="tablewrap tablewrap-inset"><table>
+          <thead><tr><th>Scenario</th><th>Status</th><th>Measured observation</th></tr></thead>
+          <tbody id="diff-rows">
+            <tr><td><code>clean_boot</code></td><td><span class="exp-pill fail">regressed</span></td><td>pass -&gt; fail (sync invariants broken)</td></tr>
+            <tr><td><code>mixin_injection_failure</code></td><td><span class="exp-pill pass">fixed</span></td><td>fail -&gt; pass (boot failure resolved)</td></tr>
+            <tr><td><code>overall verdict</code></td><td><span class="exp-pill fail">regressed</span></td><td>Commit bb9114a · Python 3.13.5 · 54 unit tests pass</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+    </div>
     <p>The example intentionally contains failing scenarios, so exit code 1 is expected. The unit test suite (54 tests) passes. The full measured output is in the repository document linked below. These numbers show that the harness separates stage failures and detects a fix that breaks previously passing behaviour; they say nothing about any model.</p>
 
-    <h2 id="feedback">6. Feedback loop for research partners</h2>
+    <h2 id="feedback">6. Feedback loop for research partners<a class="anchor" href="#feedback" aria-label="Permalink to 6. Feedback loop for research partners">#</a></h2>
     <ul>
       <li><strong>Anonymized failure traces.</strong> Harness traces already record stage results, classified diagnostics, invariant results, first divergence and verdicts. Before sharing, paths, mod identifiers, player names and host details are replaced with stable placeholders.</li>
       <li><strong>Structured JSON diagnostic artifacts.</strong> Per-iteration records linking the diff summary, gate reached, diagnostic fingerprint and regression list, which show repeated hypotheses, oscillation and regressions introduced by later edits.</li>
@@ -87,10 +155,10 @@
       <li><strong>Not shared.</strong> Proprietary game assets, game binaries and private mod source code are not redistributed; where a failure depends on them, we share the minimized reproduction and the trace instead.</li>
     </ul>
 
-    <h2 id="limits">7. Limits</h2>
+    <h2 id="limits">7. Limits<a class="anchor" href="#limits" aria-label="Permalink to 7. Limits">#</a></h2>
     <p>The protocol covers behaviour that can be checked headlessly; rendering, input feel and client presentation are out of scope. Diagnostic categories are heuristic classifications of common log formats. Results depend on the quality of tasks, invariants and ground-truth labels, which need review before any comparison is published.</p>
 
-    <h2 id="source">Full protocol and source code</h2>
+    <h2 id="source">Full protocol and source code<a class="anchor" href="#source" aria-label="Permalink to Full protocol and source code">#</a></h2>
     <p>The complete protocol, including the exact metric formulas and the full measured mock-runtime output, is in <a href="https://github.com/syxss13-studio/runtime-verify-harness/blob/main/BENCHMARK_PROTOCOL.md" target="_blank" rel="noopener">BENCHMARK_PROTOCOL.md</a> in <a href="https://github.com/syxss13-studio/runtime-verify-harness" target="_blank" rel="noopener">syxss13-studio/runtime-verify-harness</a>.</p>
 
     <div class="postnav"><a href="/engineering/deterministic-runtime-verification">← Note 02: Deterministic verification loops</a><a href="/engineering">All engineering notes →</a></div>

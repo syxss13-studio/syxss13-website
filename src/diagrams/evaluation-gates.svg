@@ -1,0 +1,52 @@
+<svg viewBox="0 0 760 284" role="img" aria-labelledby="eg-title eg-desc" xmlns="http://www.w3.org/2000/svg">
+<title id="eg-title">Four-gate evaluation sequence</title>
+<desc id="eg-desc">Candidate patches pass through four ordered fail-fast gates: build, static_check (marked as proposed and not yet a separate harness stage), boot_smoke, and invariant_suite which checks both target scenarios and the baseline regression set. Any gate failure exits early with a stage verdict and diagnostic fingerprint.</desc>
+<defs>
+<marker id="eg-ar-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="dg-ar-accent"/></marker>
+<marker id="eg-ar-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="dg-ar-warn"/></marker>
+<marker id="eg-ar-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="dg-ar-ok"/></marker>
+</defs>
+<text x="380" y="24" class="dg-ok" text-anchor="middle">ordered fail-fast gates · green only if all 4 pass and 0 baseline scenarios regress</text>
+<g>
+<rect x="16" y="44" width="162" height="106" rx="12" class="dg-box"/>
+<text x="28" y="68" class="dg-num">GATE 01</text>
+<text x="28" y="90" class="dg-title">build</text>
+<text x="28" y="110" class="dg-sub">clean build exits 0</text>
+<text x="28" y="126" class="dg-sub">pinned toolchain</text>
+
+<rect x="204" y="44" width="166" height="106" rx="12" class="dg-box-warn"/>
+<text x="216" y="68" class="dg-warn">GATE 02 · PROPOSED</text>
+<text x="216" y="90" class="dg-title">static_check</text>
+<text x="216" y="110" class="dg-sub">mixin configs &amp;</text>
+<text x="216" y="126" class="dg-sub">target mappings</text>
+
+<rect x="396" y="44" width="162" height="106" rx="12" class="dg-box"/>
+<text x="408" y="68" class="dg-num">GATE 03</text>
+<text x="408" y="90" class="dg-title">boot_smoke</text>
+<text x="408" y="110" class="dg-sub">headless server</text>
+<text x="408" y="126" class="dg-sub">ready + clean stop</text>
+
+<rect x="584" y="44" width="160" height="106" rx="12" class="dg-box-ok"/>
+<text x="596" y="68" class="dg-num">GATE 04</text>
+<text x="596" y="90" class="dg-title">invariant_suite</text>
+<text x="596" y="110" class="dg-sub">target scenarios</text>
+<text x="596" y="126" class="dg-sub">+ regression set</text>
+
+<rect x="444" y="176" width="300" height="44" rx="10" class="dg-box-ok"/>
+<text x="594" y="196" class="dg-ok" text-anchor="middle">REGRESSION-SET CHECK</text>
+<text x="594" y="212" class="dg-sub" text-anchor="middle">baseline passing scenarios must stay green</text>
+</g>
+<g class="dg-flow">
+<path d="M178 97 H200" marker-end="url(#eg-ar-accent)"/>
+<path d="M370 97 H392" marker-end="url(#eg-ar-accent)"/>
+<path d="M558 97 H580" marker-end="url(#eg-ar-accent)"/>
+</g>
+<path d="M664 150 V172" class="dg-pass" marker-end="url(#eg-ar-ok)"/>
+<g class="dg-fail">
+<path d="M97 150 V244"/>
+<path d="M287 150 V244"/>
+<path d="M420 150 V244"/>
+<path d="M594 220 V244 H97"/>
+</g>
+<text x="380" y="268" class="dg-warn" text-anchor="middle">fail-fast: early exit records stage reached, diagnostic fingerprint &amp; silent regressions</text>
+</svg>
