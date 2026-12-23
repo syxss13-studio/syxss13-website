@@ -222,3 +222,120 @@ describe("build", () => {
     assert.match(toml, /^compatibility_date = "2026-12-01"$/m);
   });
 });
+
+function parseTokens(block) {
+  const tokens = {};
+  for (const m of block.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;}\n]+)/gi)) {
+    tokens[m[1]] = m[2].trim();
+  }
+  return tokens;
+}
+
+function relativeLuminance(hex) {
+  assert.match(hex, /^#[0-9a-f]{6}$/i, "expected 6-digit hex color, got " + hex);
+  const [r, g, b] = [1, 3, 5]
+    .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(fg, bg) {
+  const l1 = relativeLuminance(fg);
+  const l2 = relativeLuminance(bg);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+describe("theme tokens and WCAG 2.1 AA contrast", () => {
+  const css = readFileSync(join(ROOT, "src", "style.css"), "utf8");
+  const homeHtml = readFileSync(join(ROOT, "src", "pages", "home.html"), "utf8");
+
+  const darkMatch = css.match(/:root,html\[data-theme="dark"\]\{([^}]+)\}/);
+  const mediaLightMatch = css.match(/@media \(prefers-color-scheme:light\)\{:root:not\(\[data-theme="dark"\]\)\{([^}]+)\}\}/);
+  const attrLightMatch = css.match(/html\[data-theme="light"\]\{([^}]+)\}/);
+
+  const CONTRAST_PAIRS = [
+    ["--text", "--bg"],
+    ["--text", "--panel"],
+    ["--text", "--panel2"],
+    ["--body-text", "--bg"],
+    ["--body-text", "--panel"],
+    ["--muted", "--bg"],
+    ["--muted", "--panel"],
+    ["--muted", "--surface-grad-end"],
+    ["--dim", "--bg"],
+    ["--dim", "--panel"],
+    ["--dim", "--panel2"],
+    ["--dim", "--code-bg"],
+    ["--accent", "--bg"],
+    ["--accent", "--panel"],
+    ["--accent2", "--bg"],
+    ["--accent2", "--panel"],
+    ["--accent2", "--panel2"],
+    ["--warn", "--panel"],
+    ["--warn", "--code-bg"],
+    ["--code-text", "--panel2"],
+    ["--code-text", "--code-bg"],
+    ["--code-kw", "--code-bg"],
+    ["--code-str", "--code-bg"],
+    ["--btn-primary-fg", "--text"],
+  ];
+
+  test("src/style.css defines dark, media-light, and explicit data-theme token blocks with color-scheme", () => {
+    assert.ok(darkMatch, "dark :root token block present");
+    assert.ok(mediaLightMatch, "@media (prefers-color-scheme:light) token block present");
+    assert.ok(attrLightMatch, 'html[data-theme="light"] token block present');
+    assert.match(darkMatch[1], /color-scheme:\s*dark/);
+    assert.match(mediaLightMatch[1], /color-scheme:\s*light/);
+    assert.match(attrLightMatch[1], /color-scheme:\s*light/);
+    assert.deepEqual(parseTokens(mediaLightMatch[1]), parseTokens(attrLightMatch[1]), "media and data-theme light palettes match");
+    assert.match(css, /:focus-visible/);
+  });
+
+  test("all 24 dark and light text and SVG pairs meet >= 4.5:1 WCAG 2.1 AA contrast", () => {
+    const dark = parseTokens(darkMatch[1]);
+    const light = parseTokens(attrLightMatch[1]);
+    for (const [themeName, tokens] of [["dark", dark], ["light", light]]) {
+      for (const [fg, bg] of CONTRAST_PAIRS) {
+        assert.ok(tokens[fg], `${themeName} missing token ${fg}`);
+        assert.ok(tokens[bg], `${themeName} missing token ${bg}`);
+        const ratio = contrastRatio(tokens[fg], tokens[bg]);
+        assert.ok(
+          ratio >= 4.5,
+          `${themeName} ${fg} (${tokens[fg]}) on ${bg} (${tokens[bg]}) has contrast ${ratio.toFixed(2)}:1 (< 4.5:1)`
+        );
+      }
+    }
+  });
+
+  test("no legacy #6b7383 or un-tokenized component colors remain in src/style.css or src/pages/home.html", () => {
+    assert.ok(!css.toLowerCase().includes("#6b7383"), "src/style.css must not contain #6b7383");
+    assert.ok(!homeHtml.toLowerCase().includes("#6b7383"), "src/pages/home.html must not contain #6b7383");
+    const svgMatch = homeHtml.match(/<svg[\s\S]*?<\/svg>/);
+    assert.ok(svgMatch, "home.html contains workflow SVG");
+    assert.ok(!/(?:fill|stroke)="#[0-9a-f]{3,8}"/i.test(svgMatch[0]), "workflow SVG must use CSS variables instead of hardcoded hex colors");
+
+    const rulesWithoutTokenBlocks = css
+      .replace(/:root,html\[data-theme="dark"\]\{[^}]+\}/, "")
+      .replace(/@media \(prefers-color-scheme:light\)\{:root:not\(\[data-theme="dark"\]\)\{[^}]+\}\}/, "")
+      .replace(/html\[data-theme="light"\]\{[^}]+\}/, "")
+      .replace(/(?:-webkit-)?mask-image:[^;}]+/g, "");
+    assert.ok(!/#[0-9a-f]{3,8}\b/i.test(rulesWithoutTokenBlocks), "component CSS rules must not contain hardcoded hex colors");
+    assert.ok(!/rgba?\(/i.test(rulesWithoutTokenBlocks), "component CSS rules must not contain hardcoded rgb/rgba colors");
+  });
+
+  test("all HTML routes emit media-aware theme-color, FOUC-free bootstrap, accessible toggle, and < 1 KiB scripts", async () => {
+    for (const path of HTML_ROUTES) {
+      const body = await (await get(path)).text();
+      assert.ok(body.includes('<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#08090c">'), path + " dark theme-color");
+      assert.ok(body.includes('<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8fafc">'), path + " light theme-color");
+      assert.ok(body.includes('fill="var(--logo-bg)" stroke="var(--logo-stroke)"'), path + " tokenized logo");
+      assert.match(body, /<button id="theme-toggle"[^>]*type="button"[^>]*hidden[^>]*aria-pressed="false"[^>]*aria-label="[^"]+"/, path + " accessible toggle button");
+      const head = body.slice(0, body.indexOf("</head>"));
+      assert.match(head, /<script>[\s\S]*localStorage\.getItem\("theme"\)[\s\S]*<\/script>/, path + " head theme bootstrap script");
+      const inlineScripts = [...body.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+      assert.equal(inlineScripts.length, 2, path + " has head bootstrap and body toggle inline scripts");
+      const totalBytes = Buffer.byteLength(inlineScripts.join(""), "utf8");
+      assert.ok(totalBytes < 1024, `${path} combined inline scripts (${totalBytes} bytes) must be < 1024 bytes`);
+    }
+  });
+});
