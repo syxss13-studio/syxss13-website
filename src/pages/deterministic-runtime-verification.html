@@ -87,6 +87,54 @@ verify --patch candidate.diff \
   <span class="s">"regressions"</span>: [ <span class="s">"&lt;previously passing scenario that now fails&gt;"</span> ],
   <span class="s">"verdict"</span>: <span class="s">"fail"</span>
 }</pre>
+    <div id="verification-explorer" class="explorer" aria-label="Interactive verification stage and trace explorer">
+      <div class="exp-head">
+        <span class="exp-title">Interactive Stage &amp; Trace Explorer</span>
+        <span id="ver-provenance" class="exp-badge warn">Illustrative example · non-model trace payload</span>
+      </div>
+      <div class="exp-group-label" id="ver-preset-label">Scenario preset</div>
+      <div class="exp-tabs" role="tablist" aria-labelledby="ver-preset-label">
+        <button type="button" class="exp-tab" id="ver-preset-clean_boot" role="tab" data-role="preset-tab" data-preset="clean_boot" aria-selected="false" aria-controls="ver-stage-panel" tabindex="-1">clean_boot</button>
+        <button type="button" class="exp-tab" id="ver-preset-mixin_injection_failure" role="tab" data-role="preset-tab" data-preset="mixin_injection_failure" aria-selected="false" aria-controls="ver-stage-panel" tabindex="-1">mixin_injection_failure</button>
+        <button type="button" class="exp-tab" id="ver-preset-reconnect_after_save" role="tab" data-role="preset-tab" data-preset="reconnect_after_save" aria-selected="true" aria-controls="ver-stage-panel" tabindex="0">reconnect_after_save (illustrative)</button>
+      </div>
+      <div class="exp-group-label" id="ver-stage-label">Verification stage</div>
+      <div class="exp-tabs" role="tablist" aria-labelledby="ver-stage-label">
+        <button type="button" class="exp-tab" id="ver-tab-build" role="tab" data-role="stage-tab" data-stage="build" aria-selected="false" aria-controls="ver-stage-panel" tabindex="-1"><span>1. Build</span><span class="exp-step-state exp-pill pass">pass</span></button>
+        <button type="button" class="exp-tab" id="ver-tab-boot" role="tab" data-role="stage-tab" data-stage="boot" aria-selected="false" aria-controls="ver-stage-panel" tabindex="-1"><span>2. Boot</span><span class="exp-step-state exp-pill pass">pass</span></button>
+        <button type="button" class="exp-tab" id="ver-tab-scenario" role="tab" data-role="stage-tab" data-stage="scenario" aria-selected="false" aria-controls="ver-stage-panel" tabindex="-1"><span>3. Scenario</span><span class="exp-step-state exp-pill fail">fail</span></button>
+        <button type="button" class="exp-tab" id="ver-tab-assertions" role="tab" data-role="stage-tab" data-stage="assertions" aria-selected="false" aria-controls="ver-stage-panel" tabindex="-1"><span>4. Assertions</span><span class="exp-step-state exp-pill fail">fail</span></button>
+        <button type="button" class="exp-tab" id="ver-tab-trace" role="tab" data-role="stage-tab" data-stage="trace" aria-selected="true" aria-controls="ver-stage-panel" tabindex="0"><span>5. Trace</span><span class="exp-step-state exp-pill warn">recorded</span></button>
+      </div>
+      <div id="ver-stage-panel" class="exp-panel" role="tabpanel" aria-labelledby="ver-tab-trace">
+        <div class="exp-panel-top">
+          <h4 id="ver-stage-title">5. Trace</h4>
+          <span id="ver-stage-status" class="exp-pill warn">recorded</span>
+        </div>
+        <p id="ver-stage-summary">Structured trace emitted with tick 240 divergence and illustrative regression entry.</p>
+        <p id="ver-stage-detail">Fail verdict recorded so the next debugging iteration receives causal evidence.</p>
+        <div class="exp-meta">
+          <div class="exp-stat"><span class="k">First divergence</span><span id="ver-divergence" class="v">tick 240 · client_server_state_equal</span></div>
+          <div class="exp-stat"><span class="k">Regressions</span><span id="ver-regressions" class="v">clean_boot (illustrative regression example)</span></div>
+          <div class="exp-stat"><span class="k">Verdict</span><span id="ver-verdict" class="exp-pill fail">fail</span></div>
+        </div>
+        <pre id="ver-trace-json">{
+  "provenance": "illustrative_example_not_model_output",
+  "patch": "candidate-illustrative",
+  "environment": { "versions": "versions.lock", "side": "dedicated_server" },
+  "stages": {
+    "build": { "result": "pass" },
+    "boot": { "result": "pass" },
+    "scenario": { "result": "fail", "name": "reconnect_after_save" },
+    "assertions": { "result": "fail", "invariant": "client_server_state_equal" },
+    "trace": { "result": "recorded" }
+  },
+  "first_divergence": { "tick": 240, "invariant": "client_server_state_equal" },
+  "regressions": ["clean_boot (illustrative regression example)"],
+  "verdict": "fail"
+}</pre>
+      </div>
+    </div>
     <p>Two fields matter most for long debugging sessions. <code>regressions</code> lists scenarios that passed before the patch and fail after it, which exposes the “fixed one thing, broke another” pattern directly. The history of records across attempts preserves hypotheses, changes and outcomes, so the next step does not have to rediscover them.</p>
 
     <h2 id="eval">6. Evaluating autonomous debugging</h2>
