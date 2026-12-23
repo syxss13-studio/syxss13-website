@@ -41,8 +41,8 @@ pages = {
   "/": dict(file="pages/home.html", nav="", title="Syxss13 Studio — Game Systems & Modding Backend Engineering", desc="Syxss13 Studio is an independent engineering studio focused on game-mod backend systems, cross-version runtime compatibility, long-horizon debugging, and deterministic verification in Java (Forge) and Lua."),
   "/engineering": dict(file="pages/engineering.html", nav="eng", title="Engineering Notes — Syxss13 Studio", desc="Technical notes from Syxss13 Studio on debugging indirect failures in cross-version game-mod migrations and designing deterministic verification loops for game runtime patches."),
   "/engineering/mixin-ordering-migrations": dict(file="pages/mixin-ordering-migrations.html", nav="eng", article=True, title="Debugging Indirect Failures in Cross-Version Game-Mod Migrations — Syxss13 Studio", desc="Mixin injection ordering, event-bus priority collisions, loader API drift across major game releases, and why naive single-step patches cause cascading regressions in game-mod backends."),
-  "/engineering/deterministic-runtime-verification": dict(file="pages/deterministic-runtime-verification.html", nav="eng", article=True, title="Designing Deterministic Headless Verification Loops for Game Runtime Patches — Syxss13 Studio", desc="Compile gates, headless dedicated-server smoke boots, scripted tick and packet invariant assertions, and structured crash and desync trace capture for evaluating autonomous debugging."),
-  "/engineering/evaluation-protocol": dict(file="pages/evaluation-protocol.html", nav="eng", article=True, title="Evaluation Protocol for Autonomous Multi-Step Debugging on Game-Runtime Backends — Syxss13 Studio", desc="A proposed evaluation protocol for autonomous multi-step debugging on Java (Forge) and Lua game-runtime backends: task classes, a four-gate verification sequence, and metric definitions."),
+  "/engineering/deterministic-runtime-verification": dict(file="pages/deterministic-runtime-verification.html", nav="eng", article=True, script="scripts/verification-explorer.js", title="Designing Deterministic Headless Verification Loops for Game Runtime Patches — Syxss13 Studio", desc="Compile gates, headless dedicated-server smoke boots, scripted tick and packet invariant assertions, and structured crash and desync trace capture for evaluating autonomous debugging."),
+  "/engineering/evaluation-protocol": dict(file="pages/evaluation-protocol.html", nav="eng", article=True, script="scripts/evaluation-explorer.js", title="Evaluation Protocol for Autonomous Multi-Step Debugging on Game-Runtime Backends — Syxss13 Studio", desc="A proposed evaluation protocol for autonomous multi-step debugging on Java (Forge) and Lua game-runtime backends: task classes, a four-gate verification sequence, and metric definitions."),
   "/about": dict(file="pages/about.html", nav="about", title="About & Contact — Syxss13 Studio", desc="Syxss13 Studio is an independent studio founded by Roland Richards, focused on Java/Forge and Lua game-runtime engineering and open to research collaborations on autonomous debugging and verification."),
 }
 def esc(s): return s.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
@@ -57,6 +57,7 @@ def layout(path, p, body):
     ab_cur = ' aria-current="page"' if p["nav"] == "about" else ""
     ogtype = "article" if p.get("article") else "website"
     script = f"\n<script>{ARTICLE_JS}</script>" if p.get("article") else ""
+    script_tag = f"\n<script>{rd(p['script'])}</script>" if p.get("script") else ""
     return f'''<!doctype html>
 <html lang="en">
 <head>
@@ -95,7 +96,7 @@ def layout(path, p, body):
 </div>
 </nav></div></header>
 {body}
-<footer><div class="wrap"><span>© 2026 Syxss13 Studio · Independent game-systems &amp; modding backend engineering</span><span><a href="/engineering">Engineering</a> · <a href="/about">About</a> · <a href="https://github.com/syxss13-studio" target="_blank" rel="noopener">GitHub</a> · <a href="mailto:founder@syxss13.com">founder@syxss13.com</a></span></div></footer>{script}
+<footer><div class="wrap"><span>© 2026 Syxss13 Studio · Independent game-systems &amp; modding backend engineering</span><span><a href="/engineering">Engineering</a> · <a href="/about">About</a> · <a href="https://github.com/syxss13-studio" target="_blank" rel="noopener">GitHub</a> · <a href="mailto:founder@syxss13.com">founder@syxss13.com</a></span></div></footer>{script}{script_tag}
 <script>{THEME_TOGGLE}</script>
 </body>
 </html>

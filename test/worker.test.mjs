@@ -373,10 +373,12 @@ function stageBuildDir() {
   const tmp = mkdtempSync(join(tmpdir(), "syxss13-build-"));
   mkdirSync(join(tmp, "src", "pages"), { recursive: true });
   mkdirSync(join(tmp, "src", "diagrams"), { recursive: true });
+  mkdirSync(join(tmp, "src", "scripts"), { recursive: true });
   const src = join(ROOT, "src");
   for (const f of ["build.py", "style.css", "favicon.svg", "worker.js"]) copyFileSync(join(src, f), join(tmp, "src", f));
   for (const f of readdirSync(join(src, "pages"))) copyFileSync(join(src, "pages", f), join(tmp, "src", "pages", f));
   for (const f of readdirSync(join(src, "diagrams"))) copyFileSync(join(src, "diagrams", f), join(tmp, "src", "diagrams", f));
+  for (const f of readdirSync(join(src, "scripts"))) copyFileSync(join(src, "scripts", f), join(tmp, "src", "scripts", f));
   return tmp;
 }
 
@@ -386,6 +388,80 @@ function findPython() {
   }
   return null;
 }
+
+describe("interactive explorers", () => {
+  const INTERACTIVE = [
+    "/engineering/deterministic-runtime-verification",
+    "/engineering/evaluation-protocol",
+  ];
+  const STATIC_ONLY = HTML_ROUTES.filter((p) => !INTERACTIVE.includes(p));
+
+  for (const path of STATIC_ONLY) {
+    test(path + " ships only application/ld+json and zero executable <script> tags", async () => {
+      const body = await (await get(path)).text();
+      const scripts = [...body.matchAll(/<script\b([^>]*)>/gi)];
+      assert.equal(scripts.length, 1, "expected only JSON-LD script on " + path);
+      assert.match(scripts[0][1], /type="application\/ld\+json"/i);
+    });
+  }
+
+  test("/engineering/deterministic-runtime-verification renders verification explorer with WAI-ARIA and static fallback", async () => {
+    const body = await (await get("/engineering/deterministic-runtime-verification")).text();
+    const scripts = [...body.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+    assert.equal(scripts.length, 2, "JSON-LD plus one inline explorer script");
+    assert.ok(Buffer.byteLength(scripts[1][2], "utf8") < 6144, "verification script under 6 KiB");
+    for (const token of [
+      'id="verification-explorer"',
+      'role="tablist"',
+      'role="tab"',
+      'role="tabpanel"',
+      'aria-selected="true"',
+      'aria-controls="ver-stage-panel"',
+      'data-preset="clean_boot"',
+      'data-preset="mixin_injection_failure"',
+      'data-preset="reconnect_after_save"',
+      'data-stage="build"',
+      'data-stage="boot"',
+      'data-stage="scenario"',
+      'data-stage="assertions"',
+      'data-stage="trace"',
+      "client_server_state_equal",
+      "1. Build &amp; static gate",
+    ]) {
+      assert.ok(body.includes(token), "missing expected markup: " + token);
+    }
+  });
+
+  test("/engineering/evaluation-protocol renders diff & metric explorers with WAI-ARIA and static fallback", async () => {
+    const body = await (await get("/engineering/evaluation-protocol")).text();
+    const scripts = [...body.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+    assert.equal(scripts.length, 2, "JSON-LD plus one inline explorer script");
+    assert.ok(Buffer.byteLength(scripts[1][2], "utf8") < 6144, "evaluation script under 6 KiB");
+    for (const token of [
+      'id="eval-metric-explorer"',
+      'id="eval-diff-explorer"',
+      'role="tablist"',
+      'role="tab"',
+      'role="tabpanel"',
+      'aria-selected="true"',
+      'aria-controls="eval-metric-panel"',
+      'aria-controls="eval-diff-panel"',
+      'data-view="baseline"',
+      'data-view="candidate"',
+      'data-view="diff"',
+      'id="sb-n"',
+      'id="sb-c"',
+      'id="sb-k"',
+      "pipeline.json",
+      "pipeline.candidate.json",
+      "bb9114a",
+      "3.13.5",
+      "54",
+    ]) {
+      assert.ok(body.includes(token), "missing expected markup: " + token);
+    }
+  });
+});
 
 describe("build", () => {
   test("src/build.py regenerates the committed src/worker.js byte-for-byte", (t) => {
@@ -433,6 +509,16 @@ describe("build", () => {
         },
         label
       );
+    }
+  });
+
+  test("each client script in src/scripts/ stays under 6 KiB uncompressed", () => {
+    const dir = join(ROOT, "src", "scripts");
+    const files = readdirSync(dir).filter((f) => f.endsWith(".js"));
+    assert.ok(files.length >= 2, "expected explorer scripts");
+    for (const f of files) {
+      const bytes = readFileSync(join(dir, f)).length;
+      assert.ok(bytes < 6144, `${f} is ${bytes} bytes (budget: < 6144)`);
     }
   });
 
