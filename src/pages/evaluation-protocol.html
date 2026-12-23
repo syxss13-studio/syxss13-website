@@ -42,10 +42,8 @@
 
     <h2 id="gates">3. Gate sequence<a class="anchor" href="#gates" aria-label="Permalink to 3. Gate sequence">#</a></h2>
     <p>Every candidate patch is run through four ordered, fail-fast gates:</p>
-    <div class="codeblock">
-      <div class="codehead"><span class="lang">Pipeline</span><button type="button" class="copy-btn" hidden>Copy</button></div>
-<pre>build -&gt; static_check -&gt; boot_smoke -&gt; invariant_suite</pre>
-    </div>
+    <div class="diagram"><!-- @diagram:evaluation-gates.svg --></div>
+    <p class="caption">Fig. 1 — Four-gate evaluation sequence. <code>static_check</code> (dashed) is part of the proposed protocol; <code>invariant_suite</code> verifies both target scenarios and the baseline regression set.</p>
     <div class="tablewrap"><table>
       <thead><tr><th>Gate</th><th>Pass condition</th><th>Typical failures caught</th></tr></thead>
       <tbody>

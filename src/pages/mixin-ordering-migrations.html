@@ -19,6 +19,9 @@
     <p>Most game-mod backends do not own the code they run inside. They attach to a game engine through a mod loader, share event buses and registries with other mods, and in many ecosystems rewrite parts of the game's own bytecode at load time. That indirection is what makes modding powerful, and it is also why the hardest bugs in this space are <strong>indirect</strong>: the place a failure becomes visible is often not the place it was caused, and sometimes not even in the same mod, on the same side, or in the same tick.</p>
     <p>Cross-version migrations amplify the problem. When a mod is ported to a new major game or loader release, code that compiled and behaved correctly before can fail in ways that only appear at runtime, under specific load orders, or only in multiplayer. This note describes the failure patterns we see most often and explains why a patch that fixes the visible symptom in one step frequently introduces a regression somewhere else.</p>
 
+    <div class="diagram"><!-- @diagram:mixin-failure-taxonomy.svg --></div>
+    <p class="caption">Fig. 1 — Indirect failure classes in cross-version mod migrations: root causes merge at load or tick time and surface downstream of the responsible code.</p>
+
     <h2 id="mixin">1. Mixin injection ordering<a class="anchor" href="#mixin" aria-label="Permalink to 1. Mixin injection ordering">#</a></h2>
     <p>In the Java modding ecosystem built around SpongePowered Mixin, a mod can inject its own code into methods of the game or of other mods without editing their source. Injectors such as <code>@Inject</code>, <code>@Redirect</code>, <code>@ModifyVariable</code>, <code>@ModifyArg</code> and <code>@Overwrite</code> are applied when classes are loaded, before the game starts. The resulting method body is a composition of the original code and every injection that targets it.</p>
     <p>That composition has an order, and the order matters:</p>

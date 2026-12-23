@@ -1,6 +1,36 @@
-import json, os
+import json, os, re
+import xml.etree.ElementTree as ET
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 rd = lambda f: open(f, encoding="utf8").read()
+DIAGRAM_RE = re.compile(r"<!--\s*@diagram:([^\s]+)\s*-->")
+
+def load_diagram(name, page_file):
+    if "/" in name or "\\" in name or ".." in name or not name.endswith(".svg"):
+        raise ValueError(f"Invalid diagram reference '{name}' in {page_file}")
+    path = os.path.join("diagrams", name)
+    if not os.path.isfile(path):
+        raise FileNotFoundError(f"Missing diagram '{path}' referenced by {page_file}")
+    svg = rd(path).strip()
+    try:
+        root = ET.fromstring(svg)
+    except ET.ParseError as err:
+        raise ValueError(f"Invalid XML in diagram '{path}': {err}") from err
+    if root.tag.rsplit("}", 1)[-1] != "svg":
+        raise ValueError(f"Diagram '{path}' root element must be <svg>")
+    if not (root.get("viewBox") or "").strip():
+        raise ValueError(f"Diagram '{path}' is missing a non-empty viewBox attribute")
+    if root.get("role") != "img":
+        raise ValueError(f"Diagram '{path}' must set role=\"img\"")
+    titles = [el for el in root.iter() if el.tag.rsplit("}", 1)[-1] == "title" and (el.text or "").strip()]
+    descs = [el for el in root.iter() if el.tag.rsplit("}", 1)[-1] == "desc" and (el.text or "").strip()]
+    if not titles:
+        raise ValueError(f"Diagram '{path}' is missing a non-empty <title> element")
+    if not descs:
+        raise ValueError(f"Diagram '{path}' is missing a non-empty <desc> element")
+    return svg
+
+def load_page(page_file):
+    return DIAGRAM_RE.sub(lambda m: load_diagram(m.group(1), page_file), rd(page_file))
 css, fav = rd("style.css"), rd("favicon.svg")
 LOGO = '<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="var(--logo-bg)" stroke="var(--logo-stroke)"/><path d="M10 11.5 5.5 16l4.5 4.5M22 11.5 26.5 16 22 20.5M18.5 9l-5 14" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 THEME_INIT = '(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();'
@@ -70,7 +100,7 @@ def layout(path, p, body):
 </body>
 </html>
 '''
-out = {path: layout(path, p, rd(p["file"])) for path, p in pages.items()}
+out = {path: layout(path, p, load_page(p["file"])) for path, p in pages.items()}
 nf = layout("/404", dict(nav="", title="Page not found — Syxss13 Studio", desc="The requested page does not exist."), '<main id="main"><div class="page-head"><div class="wrap"><div class="kicker">404</div><h1>Page not found</h1><p class="lead">That page does not exist. Try the <a href="/">home page</a> or the <a href="/engineering">engineering notes</a>.</p></div></div></main>')
 sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "\n".join(f"  <url><loc>https://syxss13.com{p}</loc><lastmod>2026-12-23</lastmod></url>" for p in pages) + "\n</urlset>\n"
 security = "Contact: mailto:founder@syxss13.com\nExpires: 2027-12-23T00:00:00.000Z\nPreferred-Languages: en\nCanonical: https://syxss13.com/.well-known/security.txt\n"

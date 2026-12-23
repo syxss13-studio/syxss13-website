@@ -1,7 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync, mkdtempSync, copyFileSync, mkdirSync, readdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdtempSync, copyFileSync, mkdirSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -321,20 +321,119 @@ describe("errors", () => {
   });
 });
 
+describe("diagrams", () => {
+  const DIAGRAM_ROUTES = [
+    "/",
+    "/engineering/mixin-ordering-migrations",
+    "/engineering/deterministic-runtime-verification",
+    "/engineering/evaluation-protocol",
+  ];
+
+  test("all four target routes render accessible, token-themed inline SVG diagrams", async () => {
+    const seenIds = new Set();
+    for (const path of DIAGRAM_ROUTES) {
+      const body = await (await get(path)).text();
+      assert.doesNotMatch(body, /<!--\s*@diagram:/, path + " should not have unexpanded diagram placeholders");
+      const matches = [...body.matchAll(/<div class="diagram">([\s\S]*?)<\/div>/g)];
+      assert.ok(matches.length >= 1, path + " should include at least one .diagram container");
+      for (const m of matches) {
+        const svg = m[1];
+        assert.match(svg, /^<svg\b[^>]*>/, path + " diagram must contain an inline <svg>");
+        assert.match(svg, /\bviewBox="[^"]+"/, path + " diagram must have a viewBox");
+        assert.match(svg, /\brole="img"/, path + " diagram must have role=\"img\"");
+        assert.match(svg, /\baria-labelledby="[^"]+"/, path + " diagram must have aria-labelledby");
+        assert.match(svg, /<title\b[^>]*>[^<]+<\/title>/, path + " diagram must have a non-empty <title>");
+        assert.match(svg, /<desc\b[^>]*>[^<]+<\/desc>/, path + " diagram must have a non-empty <desc>");
+        assert.doesNotMatch(svg, /#6b7383/i, path + " diagram must not use low-contrast #6b7383");
+        assert.doesNotMatch(svg, /#[0-9a-fA-F]{3,6}\b/, path + " diagram must use CSS custom properties instead of hardcoded hex colors");
+        for (const idMatch of svg.matchAll(/\bid="([^"]+)"/g)) {
+          assert.ok(!seenIds.has(idMatch[1]), "duplicate SVG internal id across diagrams: " + idMatch[1]);
+          seenIds.add(idMatch[1]);
+        }
+      }
+      assert.doesNotMatch(body, /min-width:\s*760px/, path + " CSS must not force min-width:760px on diagrams");
+      assert.match(body, /\.dg-sub\{[^}]*fill:var\(--muted\)/, path + " CSS must style diagram subtitles with --muted");
+    }
+  });
+
+  test("evaluation protocol replaces the 1-line pre gate sequence with a 4-gate SVG marking static_check as proposed and showing regression-set check", async () => {
+    const body = await (await get("/engineering/evaluation-protocol")).text();
+    assert.doesNotMatch(body, /<pre>build -&gt; static_check -&gt; boot_smoke -&gt; invariant_suite<\/pre>/);
+    const diagram = body.match(/<div class="diagram">([\s\S]*?)<\/div>/)?.[1] ?? "";
+    assert.match(diagram, /build/);
+    assert.match(diagram, /static_check/);
+    assert.match(diagram, /proposed/i);
+    assert.match(diagram, /boot_smoke/);
+    assert.match(diagram, /invariant_suite/);
+    assert.match(diagram, /regression-set/i);
+  });
+});
+
+function stageBuildDir() {
+  const tmp = mkdtempSync(join(tmpdir(), "syxss13-build-"));
+  mkdirSync(join(tmp, "src", "pages"), { recursive: true });
+  mkdirSync(join(tmp, "src", "diagrams"), { recursive: true });
+  const src = join(ROOT, "src");
+  for (const f of ["build.py", "style.css", "favicon.svg", "worker.js"]) copyFileSync(join(src, f), join(tmp, "src", f));
+  for (const f of readdirSync(join(src, "pages"))) copyFileSync(join(src, "pages", f), join(tmp, "src", "pages", f));
+  for (const f of readdirSync(join(src, "diagrams"))) copyFileSync(join(src, "diagrams", f), join(tmp, "src", "diagrams", f));
+  return tmp;
+}
+
+function findPython() {
+  for (const c of ["python3", "python"]) {
+    try { execFileSync(c, ["--version"], { stdio: "ignore" }); return c; } catch {}
+  }
+  return null;
+}
+
 describe("build", () => {
   test("src/build.py regenerates the committed src/worker.js byte-for-byte", (t) => {
-    let py;
-    for (const c of ["python3", "python"]) {
-      try { execFileSync(c, ["--version"], { stdio: "ignore" }); py = c; break; } catch {}
-    }
+    const py = findPython();
     if (!py) return t.skip("python not available");
-    const tmp = mkdtempSync(join(tmpdir(), "syxss13-build-"));
-    mkdirSync(join(tmp, "src", "pages"), { recursive: true });
+    const tmp = stageBuildDir();
     const src = join(ROOT, "src");
-    for (const f of ["build.py", "style.css", "favicon.svg", "worker.js"]) copyFileSync(join(src, f), join(tmp, "src", f));
-    for (const f of readdirSync(join(src, "pages"))) copyFileSync(join(src, "pages", f), join(tmp, "src", "pages", f));
     execFileSync(py, [join(tmp, "src", "build.py")], { stdio: "ignore" });
     assert.equal(readFileSync(join(tmp, "src", "worker.js"), "utf8"), readFileSync(join(src, "worker.js"), "utf8"));
+  });
+
+  test("src/build.py fails fast on missing or invalid diagram SVGs", (t) => {
+    const py = findPython();
+    if (!py) return t.skip("python not available");
+    const cases = [
+      ["missing file", (tmp) => {
+        const home = join(tmp, "src", "pages", "home.html");
+        writeFileSync(home, readFileSync(home, "utf8").replace("home-verification-loop.svg", "does-not-exist.svg"));
+      }, /Missing diagram/],
+      ["missing viewBox", (tmp) => {
+        const svg = join(tmp, "src", "diagrams", "home-verification-loop.svg");
+        writeFileSync(svg, '<svg role="img"><title>T</title><desc>D</desc></svg>');
+      }, /viewBox/],
+      ["missing role=img", (tmp) => {
+        const svg = join(tmp, "src", "diagrams", "home-verification-loop.svg");
+        writeFileSync(svg, '<svg viewBox="0 0 10 10"><title>T</title><desc>D</desc></svg>');
+      }, /role="img"/],
+      ["missing title", (tmp) => {
+        const svg = join(tmp, "src", "diagrams", "home-verification-loop.svg");
+        writeFileSync(svg, '<svg viewBox="0 0 10 10" role="img"><desc>D</desc></svg>');
+      }, /<title>/],
+      ["missing desc", (tmp) => {
+        const svg = join(tmp, "src", "diagrams", "home-verification-loop.svg");
+        writeFileSync(svg, '<svg viewBox="0 0 10 10" role="img"><title>T</title></svg>');
+      }, /<desc>/],
+    ];
+    for (const [label, mutate, expectedErr] of cases) {
+      const tmp = stageBuildDir();
+      mutate(tmp);
+      assert.throws(
+        () => execFileSync(py, [join(tmp, "src", "build.py")], { stdio: "pipe" }),
+        (err) => {
+          assert.match(String(err.stderr ?? err.message), expectedErr, label);
+          return true;
+        },
+        label
+      );
+    }
   });
 
   test("wrangler.toml targets the syxss13-studio worker", () => {
