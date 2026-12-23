@@ -45,8 +45,9 @@ def layout(path, p, body):
 <style>{css}</style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to main content</a>
 <header class="site"><div class="wrap"><nav aria-label="Primary">
-<a class="brand" href="/">{LOGO}<span>Syxss13 Studio</span></a>
+<a class="brand" href="/" aria-label="Syxss13 Studio — Home">{LOGO}<span>Syxss13 Studio</span></a>
 <ul>
 <li><a href="/engineering"{eng_cur}>Engineering</a></li>
 <li><a href="/engineering/deterministic-runtime-verification"{ver_cur}>Verification</a></li>
@@ -60,7 +61,7 @@ def layout(path, p, body):
 </html>
 '''
 out = {path: layout(path, p, rd(p["file"])) for path, p in pages.items()}
-nf = layout("/404", dict(nav="", title="Page not found — Syxss13 Studio", desc="The requested page does not exist."), '<main><div class="page-head"><div class="wrap"><div class="kicker">404</div><h1>Page not found</h1><p class="lead">That page does not exist. Try the <a href="/">home page</a> or the <a href="/engineering">engineering notes</a>.</p></div></div></main>')
+nf = layout("/404", dict(nav="", title="Page not found — Syxss13 Studio", desc="The requested page does not exist."), '<main id="main"><div class="page-head"><div class="wrap"><div class="kicker">404</div><h1>Page not found</h1><p class="lead">That page does not exist. Try the <a href="/">home page</a> or the <a href="/engineering">engineering notes</a>.</p></div></div></main>')
 sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "\n".join(f"  <url><loc>https://syxss13.com{p}</loc><lastmod>2026-12-23</lastmod></url>" for p in pages) + "\n</urlset>\n"
 security = "Contact: mailto:founder@syxss13.com\nExpires: 2027-12-23T00:00:00.000Z\nPreferred-Languages: en\nCanonical: https://syxss13.com/.well-known/security.txt\n"
 J = lambda o: json.dumps(o, ensure_ascii=False)
