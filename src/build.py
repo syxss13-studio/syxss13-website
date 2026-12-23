@@ -1,4 +1,4 @@
-import json, os, re
+import base64, hashlib, json, os, re
 import xml.etree.ElementTree as ET
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 rd = lambda f: open(f, encoding="utf8").read()
@@ -103,6 +103,29 @@ def layout(path, p, body):
 '''
 out = {path: layout(path, p, load_page(p["file"])) for path, p in pages.items()}
 nf = layout("/404", dict(nav="", title="Page not found — Syxss13 Studio", desc="The requested page does not exist."), '<main id="main"><div class="page-head"><div class="wrap"><div class="kicker">404</div><h1>Page not found</h1><p class="lead">That page does not exist. Try the <a href="/">home page</a> or the <a href="/engineering">engineering notes</a>.</p></div></div></main>')
+def build_csp(html_docs):
+    hashes, seen = [], set()
+    for doc in html_docs:
+        for m in re.finditer(r"<script(?P<attrs>[^>]*)>(?P<content>[\s\S]*?)</script>", doc, re.IGNORECASE):
+            attrs = m.group("attrs")
+            if re.search(r'\btype\s*=\s*["\']application/ld\+json["\']', attrs, re.IGNORECASE) or re.search(r"\bsrc\s*=", attrs, re.IGNORECASE):
+                continue
+            token = "'sha256-" + base64.b64encode(hashlib.sha256(m.group("content").encode("utf8")).digest()).decode("ascii") + "'"
+            if token not in seen:
+                seen.add(token)
+                hashes.append(token)
+    directives = [
+        "default-src 'none'",
+        "style-src 'unsafe-inline'",
+        "img-src 'self' data:",
+        "base-uri 'none'",
+        "form-action 'none'",
+        "frame-ancestors 'none'",
+    ]
+    if hashes:
+        directives.insert(1, "script-src " + " ".join(hashes))
+    return "; ".join(directives)
+csp = build_csp([*out.values(), nf])
 sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "\n".join(f"  <url><loc>https://syxss13.com{p}</loc><lastmod>2026-12-23</lastmod></url>" for p in pages) + "\n</urlset>\n"
 security = "Contact: mailto:founder@syxss13.com\nExpires: 2027-12-23T00:00:00.000Z\nPreferred-Languages: en\nCanonical: https://syxss13.com/.well-known/security.txt\n"
 J = lambda o: json.dumps(o, ensure_ascii=False)
@@ -116,7 +139,8 @@ const SEC = {
   "referrer-policy": "strict-origin-when-cross-origin",
   "x-frame-options": "DENY",
   "strict-transport-security": "max-age=31536000",
-  "permissions-policy": "camera=(), microphone=(), geolocation=()"
+  "permissions-policy": "camera=(), microphone=(), geolocation=()",
+  "content-security-policy": __CSP__
 };
 function html(body, status, head) {
   return new Response(head ? null : body, { status, headers: { ...SEC, "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
@@ -157,7 +181,7 @@ export default {
   }
 };
 '''
-worker = worker.replace("__PAGES__", J(out)).replace("__NF__", J(nf)).replace("__FAV__", J(fav)).replace("__SM__", J(sitemap)).replace("__SEC__", J(security))
+worker = worker.replace("__PAGES__", J(out)).replace("__NF__", J(nf)).replace("__FAV__", J(fav)).replace("__SM__", J(sitemap)).replace("__SEC__", J(security)).replace("__CSP__", J(csp))
 open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "worker.js"), "w", encoding="utf8").write(worker)
 PUB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dist")
 os.makedirs(PUB, exist_ok=True)
