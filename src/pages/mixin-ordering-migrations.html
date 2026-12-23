@@ -4,22 +4,22 @@
     <div class="crumbs"><a href="/">Syxss13 Studio</a> / <a href="/engineering">Engineering</a> / Note 01</div>
     <h1>Debugging Indirect Failures in Cross-Version Game-Mod Migrations</h1>
     <p class="lead">Mixin injection ordering, event-bus priority collisions, loader API drift, and why single-step patches tend to trade one failure for another.</p>
-    <div class="stack" style="margin-top:8px"><span>Syxss13 Studio</span><span>Java · Forge</span><span>Lua runtimes</span><span>Engineering note 01</span></div>
+    <div class="stack stack-compact"><span>Syxss13 Studio</span><span>Java · Forge</span><span>Lua runtimes</span><span>Engineering note 01</span></div>
   </div></div>
-  <article class="post"><div class="wrap"><div class="body">
-    <p>Most game-mod backends do not own the code they run inside. They attach to a game engine through a mod loader, share event buses and registries with other mods, and in many ecosystems rewrite parts of the game's own bytecode at load time. That indirection is what makes modding powerful, and it is also why the hardest bugs in this space are <strong>indirect</strong>: the place a failure becomes visible is often not the place it was caused, and sometimes not even in the same mod, on the same side, or in the same tick.</p>
-    <p>Cross-version migrations amplify the problem. When a mod is ported to a new major game or loader release, code that compiled and behaved correctly before can fail in ways that only appear at runtime, under specific load orders, or only in multiplayer. This note describes the failure patterns we see most often and explains why a patch that fixes the visible symptom in one step frequently introduces a regression somewhere else.</p>
-
-    <div class="toc"><div class="t">Contents</div><ol>
+  <article class="post"><div class="wrap">
+    <aside class="toc" aria-label="Table of contents"><div class="t">Contents</div><ol>
       <li><a href="#mixin">Mixin injection ordering</a></li>
       <li><a href="#events">Event-bus priority collisions</a></li>
       <li><a href="#drift">Loader API drift across major releases</a></li>
       <li><a href="#lua">The Lua side: hook chains and load order</a></li>
       <li><a href="#llm">Why naive single-step patches cascade</a></li>
       <li><a href="#practice">A debugging discipline for indirect failures</a></li>
-    </ol></div>
+    </ol></aside>
+    <div class="body">
+    <p>Most game-mod backends do not own the code they run inside. They attach to a game engine through a mod loader, share event buses and registries with other mods, and in many ecosystems rewrite parts of the game's own bytecode at load time. That indirection is what makes modding powerful, and it is also why the hardest bugs in this space are <strong>indirect</strong>: the place a failure becomes visible is often not the place it was caused, and sometimes not even in the same mod, on the same side, or in the same tick.</p>
+    <p>Cross-version migrations amplify the problem. When a mod is ported to a new major game or loader release, code that compiled and behaved correctly before can fail in ways that only appear at runtime, under specific load orders, or only in multiplayer. This note describes the failure patterns we see most often and explains why a patch that fixes the visible symptom in one step frequently introduces a regression somewhere else.</p>
 
-    <h2 id="mixin">1. Mixin injection ordering</h2>
+    <h2 id="mixin">1. Mixin injection ordering<a class="anchor" href="#mixin" aria-label="Permalink to 1. Mixin injection ordering">#</a></h2>
     <p>In the Java modding ecosystem built around SpongePowered Mixin, a mod can inject its own code into methods of the game or of other mods without editing their source. Injectors such as <code>@Inject</code>, <code>@Redirect</code>, <code>@ModifyVariable</code>, <code>@ModifyArg</code> and <code>@Overwrite</code> are applied when classes are loaded, before the game starts. The resulting method body is a composition of the original code and every injection that targets it.</p>
     <p>That composition has an order, and the order matters:</p>
     <ul>
@@ -30,14 +30,17 @@
     </ul>
     <p>The practical consequence is that a crash or wrong result can be reported from inside vanilla or third-party code, with the responsible injection several frames away in the causal chain. Mixin can be configured to export the transformed classes (for example through its class export option), which lets a debugger inspect the merged bytecode rather than guessing from the original sources. Without that view, it is easy to “fix” the method named in the stack trace and leave the ordering problem untouched.</p>
 
+    <div class="codeblock">
+      <div class="codehead"><span class="lang">Java / Mixin</span><button type="button" class="copy-btn" hidden>Copy</button></div>
 <pre><span class="c">// Illustrative: two injections targeting the same call site.</span>
 <span class="c">// If mixin B redirects the call that mixin A's @At("INVOKE") matches,</span>
 <span class="c">// A's injection point may shift or fail to apply after a migration.</span>
 <span class="k">@Inject</span>(method = <span class="s">"tick"</span>, at = <span class="k">@At</span>(value = <span class="s">"INVOKE"</span>,
         target = <span class="s">"Lexample/Target;update()V"</span>, ordinal = 0))
 <span class="k">private void</span> afterUpdate(CallbackInfo ci) { <span class="c">/* ... */</span> }</pre>
+    </div>
 
-    <h2 id="events">2. Event-bus priority collisions</h2>
+    <h2 id="events">2. Event-bus priority collisions<a class="anchor" href="#events" aria-label="Permalink to 2. Event-bus priority collisions">#</a></h2>
     <p>Loaders also expose event buses where mods subscribe listeners to lifecycle, tick, entity, world and network events. Listeners run in a priority order, and some events can be cancelled. Priority collisions show up in several forms:</p>
     <ul>
       <li><strong>Observation order.</strong> A listener that reads state assumes earlier listeners have already run, or that later ones have not. If a migration changes when an event fires, or another mod changes its priority, the assumption silently breaks.</li>
@@ -47,7 +50,7 @@
     </ul>
     <p>These failures are often intermittent from the developer's point of view because they depend on which other mods are installed and in what order they register. A reproducible test therefore has to pin the mod set and the side, not just the code under change.</p>
 
-    <h2 id="drift">3. Loader API drift across major releases</h2>
+    <h2 id="drift">3. Loader API drift across major releases<a class="anchor" href="#drift" aria-label="Permalink to 3. Loader API drift across major releases">#</a></h2>
     <p>Between major game releases, mod loaders and the APIs built on them change in ways that range from obvious to subtle.</p>
     <div class="tablewrap"><table>
       <thead><tr><th>Kind of drift</th><th>Typical symptom</th><th>Why it is easy to miss</th></tr></thead>
@@ -62,11 +65,11 @@
     </table></div>
     <p>The dangerous category is drift that compiles cleanly. A migration can pass compilation and still fail when mixins are applied, when registries freeze, when a world loads, or when a client connects to a dedicated server. Treating “it compiles” as “it is ported” is one of the most common sources of regressions in version upgrades.</p>
 
-    <h2 id="lua">4. The Lua side: hook chains and load order</h2>
+    <h2 id="lua">4. The Lua side: hook chains and load order<a class="anchor" href="#lua" aria-label="Permalink to 4. The Lua side: hook chains and load order">#</a></h2>
     <p>Lua-based modding ecosystems have their own version of the same indirection. Mods commonly wrap or replace functions defined by the game or by other mods, chain callbacks, and rely on load order and global or environment tables. A migration to a new game version can change function signatures, the order in which mod code and world or prefab definitions are loaded, or the semantics of saved data.</p>
     <p>Because Lua is dynamically typed, many of these breakages are not caught before runtime. A wrapped function that no longer receives the arguments a mod expects may fail only when a particular action happens in game, and the error may be reported inside the wrapper chain rather than in the mod that changed the contract. Dedicated-server and client splits matter here as well: logic that runs on both sides can diverge if one side sees a different load order or different state.</p>
 
-    <h2 id="llm">5. Why naive single-step patches cascade</h2>
+    <h2 id="llm">5. Why naive single-step patches cascade<a class="anchor" href="#llm" aria-label="Permalink to 5. Why naive single-step patches cascade">#</a></h2>
     <p>When an AI coding assistant or an engineer under time pressure fixes the symptom directly in front of them, several failure modes recur:</p>
     <ol>
       <li><strong>Fixing the frame, not the cause.</strong> Adding a null check or guard where the exception is thrown suppresses the crash but leaves the ordering or lifecycle problem that produced the null.</li>
@@ -77,7 +80,7 @@
     </ol>
     <div class="callout">The common thread: each step is judged by a narrow, local signal. Indirect failures need a verdict that covers the whole runtime — build, load, boot, and the scenarios that exercise ordering and synchronization.</div>
 
-    <h2 id="practice">6. A debugging discipline for indirect failures</h2>
+    <h2 id="practice">6. A debugging discipline for indirect failures<a class="anchor" href="#practice" aria-label="Permalink to 6. A debugging discipline for indirect failures">#</a></h2>
     <p>The discipline we aim for is to treat each migration failure as a question about causality before it becomes a question about code:</p>
     <ul>
       <li>Reproduce the failure with a pinned game version, loader version, mod set and side.</li>

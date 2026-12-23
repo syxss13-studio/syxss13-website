@@ -98,6 +98,110 @@ describe("HTML pages", () => {
       }
     }
   });
+
+  test("no HTML route contains inline style attributes", async () => {
+    for (const path of HTML_ROUTES) {
+      const body = await (await get(path)).text();
+      assert.doesNotMatch(body, /\sstyle\s*=/i, path + " should not contain inline style attributes");
+    }
+  });
+
+  test("3-card note grids use .notes-3 while 2-card #open-source keeps .notes", async () => {
+    const home = await (await get("/")).text();
+    const notesSection = home.match(/<section id="notes">[\s\S]*?<\/section>/);
+    assert.ok(notesSection, "#notes section present on /");
+    assert.match(notesSection[0], /class="notes notes-3"/);
+    const ossSection = home.match(/<section id="open-source">[\s\S]*?<\/section>/);
+    assert.ok(ossSection, "#open-source section present on /");
+    assert.match(ossSection[0], /class="notes"/);
+    assert.doesNotMatch(ossSection[0], /notes-3/);
+
+    const eng = await (await get("/engineering")).text();
+    assert.match(eng, /class="notes notes-3"/);
+  });
+
+  test("evaluation-protocol TOC includes #source and all 8 sections", async () => {
+    const body = await (await get("/engineering/evaluation-protocol")).text();
+    const toc = body.match(/<aside class="toc"[\s\S]*?<\/aside>/);
+    assert.ok(toc, "TOC present on /engineering/evaluation-protocol");
+    const links = [...toc[0].matchAll(/href="(#[^"]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(links, ["#problem", "#tasks", "#gates", "#metrics", "#baseline", "#feedback", "#limits", "#source"]);
+  });
+
+  test("all 22 article h2 headings expose clickable permalink anchors", async () => {
+    const expectedCounts = {
+      "/engineering/mixin-ordering-migrations": 6,
+      "/engineering/deterministic-runtime-verification": 8,
+      "/engineering/evaluation-protocol": 8,
+    };
+    let total = 0;
+    for (const [path, expected] of Object.entries(expectedCounts)) {
+      const body = await (await get(path)).text();
+      const headings = [...body.matchAll(/<h2 id="([^"]+)">([\s\S]*?)<\/h2>/g)];
+      assert.equal(headings.length, expected, path + " h2 count");
+      for (const [, id, inner] of headings) {
+        assert.match(inner, new RegExp(`<a class="anchor" href="#${id}"[^>]*>#</a>`), `${path} #${id} permalink anchor`);
+      }
+      total += headings.length;
+    }
+    assert.equal(total, 22);
+  });
+
+  test("all 4 article code blocks have language headers and copy controls", async () => {
+    const expectedBlocks = {
+      "/engineering/mixin-ordering-migrations": ["Java / Mixin"],
+      "/engineering/deterministic-runtime-verification": ["Shell", "JSON"],
+      "/engineering/evaluation-protocol": ["Pipeline"],
+    };
+    let total = 0;
+    for (const [path, langs] of Object.entries(expectedBlocks)) {
+      const body = await (await get(path)).text();
+      const blocks = [...body.matchAll(/<div class="codeblock">[\s\S]*?<div class="codehead"><span class="lang">([^<]+)<\/span><button type="button" class="copy-btn" hidden>Copy<\/button><\/div>[\s\S]*?<pre>[\s\S]*?<\/pre>[\s\S]*?<\/div>/g)];
+      assert.deepEqual(blocks.map((m) => m[1]), langs, path + " code block language headers");
+      const preCount = (body.match(/<pre[\s>]/g) ?? []).length;
+      assert.equal(preCount, langs.length, path + " should have no bare <pre> blocks");
+      total += blocks.length;
+    }
+    assert.equal(total, 4);
+  });
+
+  test("inline article script is emitted only on article routes and stays under 2 KiB", async () => {
+    const articleRoutes = new Set([
+      "/engineering/mixin-ordering-migrations",
+      "/engineering/deterministic-runtime-verification",
+      "/engineering/evaluation-protocol",
+    ]);
+    for (const path of HTML_ROUTES) {
+      const body = await (await get(path)).text();
+      const scripts = [...body.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+      if (articleRoutes.has(path)) {
+        assert.equal(scripts.length, 1, path + " should emit one inline script");
+        const bytes = Buffer.byteLength(scripts[0][1], "utf8");
+        assert.ok(bytes > 0 && bytes < 2048, `${path} inline script should be < 2048 bytes (got ${bytes})`);
+      } else {
+        assert.equal(scripts.length, 0, path + " should not emit inline article script");
+      }
+    }
+  });
+
+  test("CSS defines >= 80px h2 scroll-margin-top and >= 4.5:1 pre .c contrast on #0b0d12", () => {
+    const css = readFileSync(join(ROOT, "src", "style.css"), "utf8");
+    const smt = css.match(/article\.post h2\{[^}]*scroll-margin-top:\s*(\d+)px/);
+    assert.ok(smt && Number(smt[1]) >= 80, "article.post h2 scroll-margin-top >= 80px");
+
+    const commentVar = css.match(/--code-comment:\s*(#[0-9a-fA-F]{6})/);
+    assert.ok(commentVar, "--code-comment hex color defined");
+    assert.match(css, /pre \.c\{color:var\(--code-comment\)\}/);
+    const lum = (hex) => {
+      const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+      const lin = rgb.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+    };
+    const l1 = lum(commentVar[1]);
+    const l2 = lum("#0b0d12");
+    const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    assert.ok(ratio >= 4.5, `pre .c contrast ratio should be >= 4.5 (got ${ratio.toFixed(2)})`);
+  });
 });
 
 describe("machine-readable routes", () => {
