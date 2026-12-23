@@ -85,7 +85,7 @@
       </div>
       <div id="eval-metric-panel" class="exp-panel" role="tabpanel" aria-labelledby="metric-tab-passk">
         <div class="exp-panel-top">
-          <h4 id="metric-name">Unbiased pass@k</h4>
+          <h3 id="metric-name">Unbiased pass@k</h3>
         </div>
         <div id="metric-formula" class="exp-formula">pass@k = 1 - C(n - c, k) / C(n, k)</div>
         <p id="metric-detail">Unbiased estimator averaged over tasks, where n is total samples per task, c is green samples (all 4 gates pass with zero regressions), and k is attempts. Protocol reports pass@1 and pass@3.</p>
@@ -135,7 +135,7 @@
           <div class="exp-stat"><span class="k">Verdict</span><span id="diff-verdict" class="exp-pill fail">regressed</span></div>
         </div>
         <p id="diff-note">Harness diff detects that fixing mixin_injection_failure broke previously passing clean_boot, issuing verdict regressed. Self-check only; no model evaluated.</p>
-        <div class="tablewrap" style="margin:12px 0 0"><table>
+        <div class="tablewrap tablewrap-inset"><table>
           <thead><tr><th>Scenario</th><th>Status</th><th>Measured observation</th></tr></thead>
           <tbody id="diff-rows">
             <tr><td><code>clean_boot</code></td><td><span class="exp-pill fail">regressed</span></td><td>pass -&gt; fail (sync invariants broken)</td></tr>

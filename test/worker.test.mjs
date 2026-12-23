@@ -29,6 +29,19 @@ const ARTICLE_ROUTES = new Set([
   "/engineering/evaluation-protocol",
 ]);
 const ORG_ID = "https://syxss13.com/#organization";
+const EXPLORER_ROUTES = new Set([
+  "/engineering/deterministic-runtime-verification",
+  "/engineering/evaluation-protocol",
+]);
+function executableScripts(body) {
+  return [...body.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+    .filter((m) => !/type\s*=\s*["']application\/ld\+json["']/i.test(m[1]))
+    .map((m) => m[2]);
+}
+// Every page: theme bootstrap + theme toggle. Articles add the copy/TOC script; explorer pages add their explorer script.
+function expectedScriptCount(path) {
+  return 2 + (ARTICLE_ROUTES.has(path) ? 1 : 0) + (EXPLORER_ROUTES.has(path) ? 1 : 0);
+}
 const EXPECTED_NAV_CURRENT = {
   "/": null,
   "/engineering": "/engineering",
@@ -50,14 +63,42 @@ function metaContent(html, attr, key) {
   return m ? m[1] : null;
 }
 
-const SEC_HEADERS = {
+const BASE_SEC_HEADERS = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "strict-origin-when-cross-origin",
   "x-frame-options": "DENY",
   "strict-transport-security": "max-age=31536000",
   "permissions-policy": "camera=(), microphone=(), geolocation=()",
-  "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
 };
+// The strict CSP must allow exactly the inline scripts the site serves, by SHA-256 hash,
+// and must never fall back to 'unsafe-inline' or 'unsafe-eval' for scripts.
+async function expectedCsp() {
+  const hashes = [];
+  for (const path of [...HTML_ROUTES, "/does-not-exist"]) {
+    const body = await (await get(path)).text();
+    for (const m of body.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+      if (/type\s*=\s*["']application\/ld\+json["']/i.test(m[1]) || /\bsrc\s*=/i.test(m[1])) continue;
+      const h = "'sha256-" + createHash("sha256").update(m[2], "utf8").digest("base64") + "'";
+      if (!hashes.includes(h)) hashes.push(h);
+    }
+  }
+  const scriptSrc = hashes.length ? " script-src " + hashes.join(" ") + ";" : "";
+  return {
+    headers: {
+      ...BASE_SEC_HEADERS,
+      "content-security-policy": "default-src 'none';" + scriptSrc + " style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    },
+    hashes,
+  };
+}
+let SEC_HEADERS;
+let CSP_HASHES;
+
+{
+  const csp = await expectedCsp();
+  SEC_HEADERS = csp.headers;
+  CSP_HASHES = csp.hashes;
+}
 
 describe("HTML pages", () => {
   for (const path of HTML_ROUTES) {
@@ -93,6 +134,13 @@ describe("HTML pages", () => {
     test(path + " sets the security headers", async () => {
       const r = await get(path);
       for (const [k, v] of Object.entries(SEC_HEADERS)) assert.equal(r.headers.get(k), v, k);
+      const cspHeader = r.headers.get("content-security-policy") ?? "";
+      assert.doesNotMatch(cspHeader, /script-src[^;]*'unsafe-(inline|eval)'/, "script-src must not allow unsafe-inline/unsafe-eval");
+      assert.doesNotMatch(cspHeader, /'unsafe-eval'/);
+      for (const script of executableScripts(await (await get(path)).text())) {
+        const h = "'sha256-" + createHash("sha256").update(script, "utf8").digest("base64") + "'";
+        assert.ok(CSP_HASHES.includes(h) && cspHeader.includes(h), path + " inline script hash missing from CSP");
+      }
     });
 
     test(path + " links to the studio GitHub and contact email, with JSON-LD sameAs", async () => {
@@ -274,11 +322,11 @@ describe("HTML pages", () => {
     assert.equal(total, 22);
   });
 
-  test("all 4 article code blocks have language headers and copy controls", async () => {
+  test("all 3 article code blocks have language headers and copy controls", async () => {
     const expectedBlocks = {
       "/engineering/mixin-ordering-migrations": ["Java / Mixin"],
       "/engineering/deterministic-runtime-verification": ["Shell", "JSON"],
-      "/engineering/evaluation-protocol": ["Pipeline"],
+      "/engineering/evaluation-protocol": [],
     };
     let total = 0;
     for (const [path, langs] of Object.entries(expectedBlocks)) {
@@ -286,10 +334,11 @@ describe("HTML pages", () => {
       const blocks = [...body.matchAll(/<div class="codeblock">[\s\S]*?<div class="codehead"><span class="lang">([^<]+)<\/span><button type="button" class="copy-btn" hidden>Copy<\/button><\/div>[\s\S]*?<pre>[\s\S]*?<\/pre>[\s\S]*?<\/div>/g)];
       assert.deepEqual(blocks.map((m) => m[1]), langs, path + " code block language headers");
       const preCount = (body.match(/<pre[\s>]/g) ?? []).length;
-      assert.equal(preCount, langs.length, path + " should have no bare <pre> blocks");
+      const explorerPres = (body.match(/<pre id="ver-trace-json"/g) ?? []).length;
+      assert.equal(preCount - explorerPres, langs.length, path + " should have no bare <pre> blocks outside explorers");
       total += blocks.length;
     }
-    assert.equal(total, 4);
+    assert.equal(total, 3);
   });
 
   test("inline article script is emitted only on article routes and stays under 2 KiB", async () => {
@@ -300,13 +349,15 @@ describe("HTML pages", () => {
     ]);
     for (const path of HTML_ROUTES) {
       const body = await (await get(path)).text();
-      const scripts = [...body.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+      const scripts = executableScripts(body);
+      const articleScripts = scripts.filter((c) => c.includes(".codeblock"));
+      assert.equal(scripts.length, expectedScriptCount(path), path + " inline script count");
       if (articleRoutes.has(path)) {
-        assert.equal(scripts.length, 1, path + " should emit one inline script");
-        const bytes = Buffer.byteLength(scripts[0][1], "utf8");
-        assert.ok(bytes > 0 && bytes < 2048, `${path} inline script should be < 2048 bytes (got ${bytes})`);
+        assert.equal(articleScripts.length, 1, path + " should emit one inline article script");
+        const bytes = Buffer.byteLength(articleScripts[0], "utf8");
+        assert.ok(bytes > 0 && bytes < 2048, `${path} inline article script should be < 2048 bytes (got ${bytes})`);
       } else {
-        assert.equal(scripts.length, 0, path + " should not emit inline article script");
+        assert.equal(articleScripts.length, 0, path + " should not emit inline article script");
       }
     }
   });
@@ -521,19 +572,21 @@ describe("interactive explorers", () => {
   const STATIC_ONLY = HTML_ROUTES.filter((p) => !INTERACTIVE.includes(p));
 
   for (const path of STATIC_ONLY) {
-    test(path + " ships only application/ld+json and zero executable <script> tags", async () => {
+    test(path + " ships only application/ld+json plus the shared theme scripts (no explorer script)", async () => {
       const body = await (await get(path)).text();
       const scripts = [...body.matchAll(/<script\b([^>]*)>/gi)];
-      assert.equal(scripts.length, 1, "expected only JSON-LD script on " + path);
       assert.match(scripts[0][1], /type="application\/ld\+json"/i);
+      assert.equal(executableScripts(body).length, expectedScriptCount(path), "expected theme (and article) scripts only on " + path);
+      assert.ok(!body.includes('class="explorer"'), path + " should not contain explorer markup");
     });
   }
 
   test("/engineering/deterministic-runtime-verification renders verification explorer with WAI-ARIA and static fallback", async () => {
     const body = await (await get("/engineering/deterministic-runtime-verification")).text();
-    const scripts = [...body.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
-    assert.equal(scripts.length, 2, "JSON-LD plus one inline explorer script");
-    assert.ok(Buffer.byteLength(scripts[1][2], "utf8") < 6144, "verification script under 6 KiB");
+    const scripts = executableScripts(body);
+    assert.equal(scripts.length, expectedScriptCount("/engineering/deterministic-runtime-verification"), "theme scripts, article script and one inline explorer script");
+    const explorer = scripts[scripts.length - 1];
+    assert.ok(Buffer.byteLength(explorer, "utf8") < 6144, "verification script under 6 KiB");
     for (const token of [
       'id="verification-explorer"',
       'role="tablist"',
@@ -558,9 +611,10 @@ describe("interactive explorers", () => {
 
   test("/engineering/evaluation-protocol renders diff & metric explorers with WAI-ARIA and static fallback", async () => {
     const body = await (await get("/engineering/evaluation-protocol")).text();
-    const scripts = [...body.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
-    assert.equal(scripts.length, 2, "JSON-LD plus one inline explorer script");
-    assert.ok(Buffer.byteLength(scripts[1][2], "utf8") < 6144, "evaluation script under 6 KiB");
+    const scripts = executableScripts(body);
+    assert.equal(scripts.length, expectedScriptCount("/engineering/evaluation-protocol"), "theme scripts, article script and one inline explorer script");
+    const explorer = scripts[scripts.length - 1];
+    assert.ok(Buffer.byteLength(explorer, "utf8") < 6144, "evaluation script under 6 KiB");
     for (const token of [
       'id="eval-metric-explorer"',
       'id="eval-diff-explorer"',
@@ -621,7 +675,9 @@ describe("build", () => {
       execFileSync(py, [join(tmp, "src", "build.py")], { stdio: "ignore" });
       const built = readFileSync(join(tmp, "src", "worker.js"), "utf8");
       const expectedHash = createHash("sha256").update(inlineScript, "utf8").digest("base64");
-      assert.ok(built.includes(`script-src 'sha256-${expectedHash}'`), "CSP should include SHA-256 hash for inline script");
+      const csp = built.match(/"content-security-policy": "([^"]*)"/)?.[1] ?? "";
+      const scriptSrc = csp.match(/script-src([^;]*)/)?.[1] ?? "";
+      assert.ok(scriptSrc.includes(`'sha256-${expectedHash}'`), "CSP should include SHA-256 hash for inline script");
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
@@ -771,8 +827,9 @@ describe("theme tokens and WCAG 2.1 AA contrast", () => {
   test("no legacy #6b7383 or un-tokenized component colors remain in src/style.css or src/pages/home.html", () => {
     assert.ok(!css.toLowerCase().includes("#6b7383"), "src/style.css must not contain #6b7383");
     assert.ok(!homeHtml.toLowerCase().includes("#6b7383"), "src/pages/home.html must not contain #6b7383");
-    const svgMatch = homeHtml.match(/<svg[\s\S]*?<\/svg>/);
-    assert.ok(svgMatch, "home.html contains workflow SVG");
+    const svgMatch = readFileSync(join(ROOT, "src", "diagrams", "home-verification-loop.svg"), "utf8").match(/<svg[\s\S]*?<\/svg>/);
+    assert.ok(svgMatch, "home verification loop diagram SVG present");
+    assert.ok(homeHtml.includes("<!-- @diagram:home-verification-loop.svg -->"), "home.html references the workflow diagram");
     assert.ok(!/(?:fill|stroke)="#[0-9a-f]{3,8}"/i.test(svgMatch[0]), "workflow SVG must use CSS variables instead of hardcoded hex colors");
 
     const rulesWithoutTokenBlocks = css
@@ -793,10 +850,12 @@ describe("theme tokens and WCAG 2.1 AA contrast", () => {
       assert.match(body, /<button id="theme-toggle"[^>]*type="button"[^>]*hidden[^>]*aria-pressed="false"[^>]*aria-label="[^"]+"/, path + " accessible toggle button");
       const head = body.slice(0, body.indexOf("</head>"));
       assert.match(head, /<script>[\s\S]*localStorage\.getItem\("theme"\)[\s\S]*<\/script>/, path + " head theme bootstrap script");
-      const inlineScripts = [...body.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
-      assert.equal(inlineScripts.length, 2, path + " has head bootstrap and body toggle inline scripts");
-      const totalBytes = Buffer.byteLength(inlineScripts.join(""), "utf8");
-      assert.ok(totalBytes < 1024, `${path} combined inline scripts (${totalBytes} bytes) must be < 1024 bytes`);
+      const inlineScripts = executableScripts(body);
+      assert.equal(inlineScripts.length, expectedScriptCount(path), path + " inline script count");
+      const themeScripts = inlineScripts.filter((c) => c.includes("theme"));
+      assert.equal(themeScripts.length, 2, path + " has head bootstrap and body toggle inline scripts");
+      const totalBytes = Buffer.byteLength(themeScripts.join(""), "utf8");
+      assert.ok(totalBytes < 1024, `${path} combined theme scripts (${totalBytes} bytes) must be < 1024 bytes`);
     }
   });
 });
