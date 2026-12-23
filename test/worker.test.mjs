@@ -56,6 +56,18 @@ describe("HTML pages", () => {
       assert.equal((body.match(/<h1[ >]/g) ?? []).length, 1, "exactly one <h1>");
     });
 
+    test(path + " includes accessibility landmarks, skip link, brand label, focus rings, and reduced motion", async () => {
+      const body = await (await get(path)).text();
+      assert.match(body, /<body>\s*<a class="skip" href="#main">Skip to main content<\/a>/, "skip link first inside <body>");
+      assert.equal((body.match(/<main id="main">/g) ?? []).length, 1, "exactly one <main id=\"main\">");
+      assert.match(body, /<a class="brand" href="\/" aria-label="Syxss13 Studio — Home">/, "brand link has aria-label");
+      assert.ok(body.includes(".skip:focus"), "skip link focus reveal CSS");
+      assert.ok(body.includes(":focus-visible"), "focus-visible ring CSS");
+      assert.ok(body.includes("prefers-reduced-motion"), "reduced-motion media query");
+      assert.ok(body.includes("#main{scroll-margin-top:"), "scroll-margin-top on #main");
+      assert.ok(!body.includes(".brand span{display:none}"), "mobile brand span is not display:none");
+    });
+
     test(path + " sets the security headers", async () => {
       const r = await get(path);
       for (const [k, v] of Object.entries(SEC_HEADERS)) assert.equal(r.headers.get(k), v, k);
@@ -189,6 +201,12 @@ describe("errors", () => {
       assert.match(r.headers.get("content-type") ?? "", /^text\/html/);
       const body = await r.text();
       assert.match(body, /Page not found/);
+      assert.match(body, /<body>\s*<a class="skip" href="#main">Skip to main content<\/a>/, "404 skip link");
+      assert.equal((body.match(/<main id="main">/g) ?? []).length, 1, "404 has <main id=\"main\">");
+      assert.match(body, /<a class="brand" href="\/" aria-label="Syxss13 Studio — Home">/, "404 brand link has aria-label");
+      assert.ok(body.includes(".skip:focus"), "404 skip link focus reveal CSS");
+      assert.ok(body.includes(":focus-visible"), "404 focus-visible ring CSS");
+      assert.ok(body.includes("prefers-reduced-motion"), "404 reduced-motion media query");
     });
   }
 
