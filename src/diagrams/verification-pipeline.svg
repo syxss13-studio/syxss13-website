@@ -1,0 +1,56 @@
+<svg viewBox="0 0 760 356" role="img" aria-labelledby="vp-title vp-desc" xmlns="http://www.w3.org/2000/svg">
+<title id="vp-title">Five-stage deterministic headless verification pipeline</title>
+<desc id="vp-desc">A candidate patch with pinned inputs passes through five ordered fail-fast stages: build and static gate, headless runtime boot, scenario execution, state-sync and tick assertions, and trace capture and verdict. Any failure short-circuits to a structured JSON trace with first divergent tick and regressions for the next debugging attempt.</desc>
+<defs>
+<marker id="vp-ar-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="dg-ar-accent"/></marker>
+<marker id="vp-ar-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="dg-ar-warn"/></marker>
+<marker id="vp-ar-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="dg-ar-ok"/></marker>
+</defs>
+<rect x="16" y="12" width="728" height="30" rx="8" class="dg-box"/>
+<text x="380" y="31" class="dg-ok" text-anchor="middle">pinned inputs: candidate.diff · versions.lock · fixed seed · fresh world copy</text>
+<g>
+<rect x="16" y="64" width="220" height="92" rx="12" class="dg-box"/>
+<text x="30" y="88" class="dg-num">STAGE 01</text>
+<text x="30" y="110" class="dg-title">Build &amp; Static Gate</text>
+<text x="30" y="129" class="dg-sub">pinned toolchain build</text>
+<text x="30" y="145" class="dg-sub">mixin config &amp; targets</text>
+
+<rect x="270" y="64" width="220" height="92" rx="12" class="dg-box"/>
+<text x="284" y="88" class="dg-num">STAGE 02</text>
+<text x="284" y="110" class="dg-title">Headless Runtime Boot</text>
+<text x="284" y="129" class="dg-sub">dedicated server · client</text>
+<text x="284" y="145" class="dg-sub">ready marker or timeout</text>
+
+<rect x="524" y="64" width="220" height="92" rx="12" class="dg-box"/>
+<text x="538" y="88" class="dg-num">STAGE 03</text>
+<text x="538" y="110" class="dg-title">Scenario Execution</text>
+<text x="538" y="129" class="dg-sub">fixed world &amp; actions</text>
+<text x="538" y="145" class="dg-sub">tick-keyed client sync</text>
+
+<rect x="16" y="196" width="336" height="96" rx="12" class="dg-box"/>
+<text x="32" y="220" class="dg-num">STAGE 04</text>
+<text x="32" y="242" class="dg-title">State-Sync &amp; Tick Assertions</text>
+<text x="32" y="261" class="dg-sub">state · server/client sync · persistence</text>
+<text x="32" y="277" class="dg-sub">hook ordering &amp; mod-stack isolation</text>
+
+<rect x="408" y="196" width="336" height="96" rx="12" class="dg-box-ok"/>
+<text x="424" y="220" class="dg-num">STAGE 05</text>
+<text x="424" y="242" class="dg-title">Trace Capture &amp; Verdict</text>
+<text x="424" y="261" class="dg-sub">trace.json: first_divergence + state_diff</text>
+<text x="424" y="277" class="dg-sub">regressions[] · objective pass / fail</text>
+</g>
+<g class="dg-flow">
+<path d="M126 42 V60" marker-end="url(#vp-ar-accent)"/>
+<path d="M236 110 H266" marker-end="url(#vp-ar-accent)"/>
+<path d="M490 110 H520" marker-end="url(#vp-ar-accent)"/>
+<path d="M634 156 V176 H184 V192" marker-end="url(#vp-ar-accent)"/>
+<path d="M352 244 H404" marker-end="url(#vp-ar-accent)"/>
+</g>
+<g class="dg-fail">
+<path d="M126 156 V170 H448 V192" marker-end="url(#vp-ar-warn)"/>
+<path d="M380 156 V170"/>
+<path d="M600 156 V170 H448"/>
+<path d="M184 292 V320 H576 V296" marker-end="url(#vp-ar-warn)"/>
+</g>
+<text x="380" y="342" class="dg-warn" text-anchor="middle">fail-fast: any stage failure short-circuits directly to trace.json for the next patch attempt</text>
+</svg>

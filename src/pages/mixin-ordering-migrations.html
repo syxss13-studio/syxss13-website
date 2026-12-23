@@ -19,6 +19,9 @@
       <li><a href="#practice">A debugging discipline for indirect failures</a></li>
     </ol></div>
 
+    <div class="diagram"><!-- @diagram:mixin-failure-taxonomy.svg --></div>
+    <p class="caption">Fig. 1 — Indirect failure classes in cross-version mod migrations: root causes merge at load or tick time and surface downstream of the responsible code.</p>
+
     <h2 id="mixin">1. Mixin injection ordering</h2>
     <p>In the Java modding ecosystem built around SpongePowered Mixin, a mod can inject its own code into methods of the game or of other mods without editing their source. Injectors such as <code>@Inject</code>, <code>@Redirect</code>, <code>@ModifyVariable</code>, <code>@ModifyArg</code> and <code>@Overwrite</code> are applied when classes are loaded, before the game starts. The resulting method body is a composition of the original code and every injection that targets it.</p>
     <p>That composition has an order, and the order matters:</p>

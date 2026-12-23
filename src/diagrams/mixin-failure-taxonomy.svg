@@ -1,0 +1,73 @@
+<svg viewBox="0 0 760 364" role="img" aria-labelledby="mf-title mf-desc" xmlns="http://www.w3.org/2000/svg">
+<title id="mf-title">Indirect failure taxonomy in cross-version game-mod migrations</title>
+<desc id="mf-desc">Four indirect failure classes—mixin injection ordering, event-bus priority collisions, loader API drift, and Lua hook chains—merge at load time or tick time to produce downstream symptoms. Naive single-step patches loop back as cascading regressions, while causal verification pins the mod set, inspects merged bytecode, and re-runs the full suite.</desc>
+<defs>
+<marker id="mf-ar-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="dg-ar-accent"/></marker>
+<marker id="mf-ar-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="dg-ar-warn"/></marker>
+<marker id="mf-ar-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="dg-ar-ok"/></marker>
+</defs>
+<text x="14" y="24" class="dg-tag">FAILURE CLASSES</text>
+<text x="282" y="24" class="dg-tag">COMPOSITION</text>
+<text x="530" y="24" class="dg-tag">OUTCOME &amp; RESPONSE</text>
+<g>
+<rect x="14" y="38" width="222" height="68" rx="10" class="dg-box"/>
+<text x="26" y="58" class="dg-num">01 · MIXIN ORDERING</text>
+<text x="26" y="77" class="dg-title">Bytecode Injections</text>
+<text x="26" y="95" class="dg-sub">priority · @At · @Redirect</text>
+
+<rect x="14" y="118" width="222" height="68" rx="10" class="dg-box"/>
+<text x="26" y="138" class="dg-num">02 · EVENT BUS</text>
+<text x="26" y="157" class="dg-title">Priority Collisions</text>
+<text x="26" y="175" class="dg-sub">cancellation · phase · side bus</text>
+
+<rect x="14" y="198" width="222" height="68" rx="10" class="dg-box"/>
+<text x="26" y="218" class="dg-num">03 · LOADER DRIFT</text>
+<text x="26" y="237" class="dg-title">Cross-Version APIs</text>
+<text x="26" y="255" class="dg-sub">descriptors · registries · maps</text>
+
+<rect x="14" y="278" width="222" height="68" rx="10" class="dg-box"/>
+<text x="26" y="298" class="dg-num">04 · LUA RUNTIMES</text>
+<text x="26" y="317" class="dg-title">Hook &amp; Load Order</text>
+<text x="26" y="335" class="dg-sub">wrapped funcs · env tables</text>
+
+<rect x="282" y="76" width="204" height="106" rx="12" class="dg-box-accent"/>
+<text x="296" y="100" class="dg-tag">LOAD / TICK MERGE</text>
+<text x="296" y="122" class="dg-title">Runtime Composition</text>
+<text x="296" y="142" class="dg-sub">compiles cleanly; order</text>
+<text x="296" y="158" class="dg-sub">resolves only at load</text>
+<text x="296" y="172" class="dg-sub">or multiplayer tick</text>
+
+<rect x="282" y="230" width="204" height="96" rx="12" class="dg-box-warn"/>
+<text x="296" y="253" class="dg-warn">NAIVE SINGLE-STEP FIX</text>
+<text x="296" y="274" class="dg-title">Symptom Guard Only</text>
+<text x="296" y="294" class="dg-sub">null-checks crash frame;</text>
+<text x="296" y="310" class="dg-sub">cascades to new failure</text>
+
+<rect x="530" y="76" width="216" height="106" rx="12" class="dg-box"/>
+<text x="544" y="100" class="dg-warn">INDIRECT SYMPTOM</text>
+<text x="544" y="122" class="dg-title">Downstream Failure</text>
+<text x="544" y="142" class="dg-sub">vanilla stack frame,</text>
+<text x="544" y="158" class="dg-sub">silent state desync, or</text>
+<text x="544" y="172" class="dg-sub">server-only exception</text>
+
+<rect x="530" y="230" width="216" height="96" rx="12" class="dg-box-ok"/>
+<text x="544" y="253" class="dg-ok">CAUSAL DISCIPLINE</text>
+<text x="544" y="274" class="dg-title">Pinned Verification</text>
+<text x="544" y="294" class="dg-sub">export merged bytecode,</text>
+<text x="544" y="310" class="dg-sub">pin side &amp; re-run suite</text>
+</g>
+<g class="dg-flow">
+<path d="M236 72 H258 V129 H278" marker-end="url(#mf-ar-accent)"/>
+<path d="M236 152 H258 V129"/>
+<path d="M236 232 H258 V129"/>
+<path d="M236 312 H258 V129"/>
+<path d="M486 129 H526" marker-end="url(#mf-ar-accent)"/>
+</g>
+<g class="dg-fail">
+<path d="M582 182 V206 H384 V226" marker-end="url(#mf-ar-warn)"/>
+<path d="M384 230 V186" marker-end="url(#mf-ar-warn)"/>
+</g>
+<path d="M638 182 V226" class="dg-pass" marker-end="url(#mf-ar-ok)"/>
+<text x="384" y="349" class="dg-warn" text-anchor="middle">cascading regression loop</text>
+<text x="638" y="349" class="dg-ok" text-anchor="middle">objective pass / fail</text>
+</svg>
